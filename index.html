@@ -2335,13 +2335,11 @@
     const BORDER={style:'thin',color:{argb:'FFC9C9C9'}};
     const thinBorder={top:BORDER,left:BORDER,bottom:BORDER,right:BORDER};
     const products=sortedProducts();
-    // Dashboard sheet uses one fixed CUSTOM STAGE column.
-    // Custom stage names are kept inside the quantity cell, e.g. 60(FQC REWORK).
-    // Product Detail sheet below continues to show the full custom stage name.
-    const dashboardCols=[...STAGE_COLUMNS, OTHERS_LABEL];
+    // Dashboard sheet: PRODUCT | MONTH (own cell) | stages | OTHERS (custom stage qty only) | TOTAL | REMARKS (custom stage names)
+    // TOTAL = sum of all stages except KIT QTY and INCOMMING (custom stages included).
+    const dashboardCols=[...STAGE_COLUMNS, 'OTHERS'];
 
-    // Dashboard page: product + sub-product stage matrix
-    ws.addRow(['PRODUCT',...dashboardCols,'TOTAL']);
+    ws.addRow(['PRODUCT','MONTH',...dashboardCols,'TOTAL','REMARKS']);
     ws.getRow(1).height=34;
     ws.getRow(1).eachCell(c=>{
       c.font={bold:true,color:{argb:'FF14231C'}};
@@ -2352,39 +2350,43 @@
 
     function stageMap(owner){
       const sums={}; STAGE_COLUMNS.forEach(c=>sums[c]=0);
+      let others=0;
       const customParts=[];
       (owner?.stages||[]).forEach(st=>{
         const key=resolveStageKey(st);
         const qty=stageQty(st);
         if(key===OTHERS_KEY){
+          others+=qty;
           const customName=String(st.name||'').trim().toUpperCase() || OTHERS_LABEL;
-          if(qty) customParts.push(`${qty}(${customName})`);
+          if(qty) customParts.push(`${customName}: ${qty}`);
         }else if(Object.prototype.hasOwnProperty.call(sums,key)){
           sums[key]+=qty;
         }
       });
-      // Keep the same TOTAL basis as the existing Dashboard export, while
-      // displaying custom stage names only inside the CUSTOM STAGE cell.
-      const total=STAGE_COLUMNS.reduce((a,c)=>a+(sums[c]||0),0) + (owner?.stages||[]).reduce((a,st)=>resolveStageKey(st)===OTHERS_KEY ? a+stageQty(st) : a,0);
-      return {sums,total,customText:customParts.join(', ')};
+      // TOTAL = all stages except KIT QTY & INCOMMING (SHIPPED..SCRAP + custom stages)
+      const total=TOTAL_COLUMNS.reduce((a,c)=>a+(c===OTHERS_KEY?others:(sums[c]||0)),0);
+      return {sums,others,total,remarks:customParts.join(', ')};
     }
+    const dashRow=(label,month,m)=>[label,month||null,...STAGE_COLUMNS.map(c=>m.sums[c]||null),m.others||null,m.total||null,m.remarks||null];
+    const lastCol=dashboardCols.length+4;
     products.forEach(p=>{
       const main=stageMap(p);
-      const r=ws.addRow([p.code+(p.month?'\n'+fmtMonth(p.month):''),...STAGE_COLUMNS.map(c=>main.sums[c]||null),main.customText||null,main.total||null]);
-      r.eachCell((cell,i)=>{
-        cell.border=thinBorder; cell.alignment={vertical:'middle',horizontal:i===1?'left':'center',wrapText:true};
+      const r=ws.addRow(dashRow(p.code,p.month?fmtMonth(p.month):'',main));
+      r.eachCell({includeEmpty:true},(cell,i)=>{
+        cell.border=thinBorder; cell.alignment={vertical:'middle',horizontal:(i===1||i===lastCol)?'left':'center',wrapText:true};
         if(i===1) cell.font={bold:true};
       });
       ensureSubProducts(p).forEach(sp=>{
         const sub=stageMap(sp);
-        const sr=ws.addRow(['> '+sp.code,...STAGE_COLUMNS.map(c=>sub.sums[c]||null),sub.customText||null,sub.total||null]);
-        sr.eachCell((cell,i)=>{
-          cell.border=thinBorder; cell.alignment={vertical:'middle',horizontal:i===1?'left':'center',wrapText:true};
+        const sr=ws.addRow(dashRow('> '+sp.code,'',sub));
+        sr.eachCell({includeEmpty:true},(cell,i)=>{
+          cell.border=thinBorder; cell.alignment={vertical:'middle',horizontal:(i===1||i===lastCol)?'left':'center',wrapText:true};
           if(i===1){ cell.font={bold:true}; cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:SUB_FILL}}; }
         });
       });
     });
-    ws.columns.forEach((col,i)=>col.width=i===0?28:13);
+    ws.columns.forEach((col,i)=>col.width=i===0?28:(i===1?12:(i===lastCol-1?38:13)));
+    ws.views=[{state:'frozen',xSplit:2,ySplit:1}];
 
     // Product Detail page: visual card layout matching the on-screen Product Detail view.
     // Each product is shown as a 2-column card (STAGE / QTY), with 3 cards per row.
@@ -2436,12 +2438,12 @@
       const headerRow=detail.getRow(startRow);
       detail.mergeCells(startRow,startCol,startRow,endCol);
       const h=headerRow.getCell(startCol);
-      h.value=product.code+(product.month?'\n'+fmtMonth(product.month):'');
+      h.value=product.code;
       h.fill={type:'pattern',pattern:'solid',fgColor:{argb:CARD_HEADER}};
       h.font={bold:true,size:16,color:{argb:'FF111111'}};
       h.alignment={vertical:'middle',horizontal:'center',wrapText:true};
       h.border=cardBorder;
-      detail.getRow(startRow).height=product.month?44:30;
+      detail.getRow(startRow).height=30;
 
       let r=startRow+1;
       rows.forEach(item=>{
@@ -2493,13 +2495,13 @@
     detail.properties.defaultRowHeight=21;
     detail.views=[{showGridLines:false}];
 
-    // Shift Output sheet (all saved shift entries, oldest date first)
+    // Shift Output sheet: ONLY the entries of the day the report is generated
     try{
       const so=wb.addWorksheet('Shift Output');
       so.addRow(['DATE','SHIFT','SUPERVISOR','PRODUCT','STAGE','PLAN QTY','REQ MANPOWER','AVAIL MANPOWER','ACHIVED QTY','ACHIEVEMENT %','REMARKS']);
       const soBorder={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};
       so.getRow(1).eachCell(c=>{ c.font={bold:true,name:'Arial',size:10}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFBEDCEA'}}; c.alignment={horizontal:'center',vertical:'middle',wrapText:true}; c.border=soBorder; });
-      const soList=Object.values(shiftEntries||{}).filter(e=>!e.deleted).sort((a,b)=> String(a.date).localeCompare(String(b.date)) || (a.shift===b.shift?String(a.createdAt||'').localeCompare(String(b.createdAt||'')):(a.shift==='General'?-1:1)));
+      const soList=Object.values(shiftEntries||{}).filter(e=>!e.deleted && e.date===todayISO()).sort((a,b)=> String(a.date).localeCompare(String(b.date)) || (a.shift===b.shift?String(a.createdAt||'').localeCompare(String(b.createdAt||'')):(a.shift==='General'?-1:1)));
       soList.forEach(e=>{
         const pv=soPctVal(soNum(e.achievedQty),soNum(e.planQty));
         const r=so.addRow([e.date,String(e.shift||'').toUpperCase(),e.supervisor||'',e.product||'',e.stage||'',soNum(e.planQty),soNum(e.reqManpower),soNum(e.availManpower),soNum(e.achievedQty),pv===null?'':pv/100,e.remarks||'']);
