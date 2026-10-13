@@ -1659,13 +1659,14 @@
   ];
   const OTHERS_KEY = 'OTHERS';
   const OTHERS_LABEL = 'CUSTOM STAGE';
-  const TOTAL_LABEL = 'TOTAL(SUM OF SHIPPED:STAGES)';
+  const TOTAL_LABEL = 'TOTAL (EXCLUDING KIT QTY & INCOMMING)';
   // Columns included in the TOTAL sum: everything from SHIPPED through OTHERS (i.e. excludes KIT QTY & INCOMMING)
   const TOTAL_COLUMNS = STAGE_COLUMNS.slice(2).concat([OTHERS_KEY]);
 
   function resolveStageKey(stage){
-    if(stage.stageKey) return stage.stageKey;
-    const norm = String(stage.name||'').trim().toUpperCase();
+    const stored = String(stage.stageKey||'').trim().toUpperCase();
+    if(STAGE_COLUMNS.includes(stored)) return stored;
+    const norm = String(stage.name||stage.stageName||stage.label||'').trim().toUpperCase();
     return STAGE_COLUMNS.includes(norm) ? norm : OTHERS_KEY;
   }
   // Return the actual stage label for report/image display. Custom stages are
@@ -1841,7 +1842,7 @@
       (product.stages || []).forEach(stage=>{
         const key = resolveStageKey(stage);
         const qty = stageQty(stage);
-        if(qty <= 0) return;
+        if(qty <= 0 || !stageData[key]) return;
         const existing = stageData[key].find(x=>x.productId===product.id && !x.subProductId);
         if(existing) existing.qty += qty;
         else stageData[key].push({productId:product.id, code:product.code, qty, subProductId:null});
@@ -1850,7 +1851,7 @@
         (sp.stages || []).forEach(stage=>{
           const key = resolveStageKey(stage);
           const qty = stageQty(stage);
-          if(qty <= 0) return;
+          if(qty <= 0 || !stageData[key]) return;
           const existing = stageData[key].find(x=>x.productId===product.id && x.subProductId===sp.id);
           const label = `${product.code} / ${sp.code}`;
           if(existing) existing.qty += qty;
@@ -2054,8 +2055,16 @@
   }
 
   function navigateSidebar(view){
-    if(view==='dashboard' || view==='reports'){
-      nav = [{view:'products'}, {view}];
+    if(view==='dashboard'){
+      // Dashboard is a top-level screen. Set it directly as the active view so
+      // navigation cannot fall back to the WIP Tracker screen.
+      nav = [{view:'dashboard'}];
+      searchOpen = false; searchTerm = '';
+      closeDashboardModal();
+      pushInternalHistory();
+      render();
+    }else if(view==='reports'){
+      nav = [{view:'products'}, {view:'reports'}];
       searchOpen = false; searchTerm = '';
       closeDashboardModal();
       pushInternalHistory();
@@ -2518,10 +2527,12 @@
     if(typeof ExcelJS === 'undefined'){ showToast('Export library failed to load — check connection'); return; }
     showToast('Preparing export…');
 
-    const reportCols=getReportStageColumns();
-    const headerLabels=['PRODUCT',...reportCols,'TOTAL'];
+    // Normal report: all manual/custom stages are consolidated into OTHERS.
+    // Their original stage names and quantities are preserved in REMARKS.
+    const reportCols=[...STAGE_COLUMNS,'OTHERS'];
+    const headerLabels=['PRODUCT','MONTH',...reportCols,'TOTAL','REMARKS'];
     const wb=new ExcelJS.Workbook();
-    const ws=wb.addWorksheet('Export',{views:[{state:'frozen',xSplit:1,ySplit:1}]});
+    const ws=wb.addWorksheet('Export',{views:[{state:'frozen',xSplit:2,ySplit:1}]});
     ws.addRow(headerLabels);
     ws.getRow(1).height=34;
     ws.getRow(1).eachCell(cell=>{
@@ -2530,33 +2541,40 @@
       cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFBEDCEA'}};
       cell.border={top:{style:'thin',color:{argb:'FFAAB6BE'}},left:{style:'thin',color:{argb:'FFAAB6BE'}},bottom:{style:'thin',color:{argb:'FFAAB6BE'}},right:{style:'thin',color:{argb:'FFAAB6BE'}}};
     });
-
     const addOwnerRow=(label,owner,isSub=false)=>{
       const sums={}; reportCols.forEach(c=>sums[c]=0);
+      const custom=[];
       (owner?.stages||[]).forEach(st=>{
-        const key=resolveStageKey(st), col=key===OTHERS_KEY?displayStageName(st):key;
-        if(Object.prototype.hasOwnProperty.call(sums,col)) sums[col]+=stageQty(st);
+        const key=resolveStageKey(st), qty=stageQty(st);
+        if(key===OTHERS_KEY){
+          sums.OTHERS+=qty;
+          const name=String(st.name||st.stageName||st.label||st.customName||'Manual Entry').trim()||'Manual Entry';
+          if(qty>0) custom.push(`${name}: ${qty}`);
+        } else if(Object.prototype.hasOwnProperty.call(sums,key)) sums[key]+=qty;
       });
-      const total=reportCols.reduce((a,c)=>a+(sums[c]||0),0);
-      const row=ws.addRow([label,...reportCols.map(c=>sums[c]||null),total||null]);
+      const total=TOTAL_COLUMNS.reduce((a,c)=>a+(sums[c]||0),0);
+      const row=ws.addRow([label,fmtMonth(owner?.month),...reportCols.map(c=>sums[c]||null),total||null,custom.join(', ')]);
       row.height=20;
       row.eachCell((cell,i)=>{
-        cell.alignment={vertical:'middle',horizontal:i===1?'left':'center',wrapText:true};
+        cell.alignment={vertical:'middle',horizontal:(i===1||i===2||i===headerLabels.length)?'left':'center',wrapText:true};
         cell.border={top:{style:'thin',color:{argb:'FFDDDDDD'}},left:{style:'thin',color:{argb:'FFDDDDDD'}},bottom:{style:'thin',color:{argb:'FFDDDDDD'}},right:{style:'thin',color:{argb:'FFDDDDDD'}}};
         if(i===1) cell.font={bold:true};
         if(isSub && i===1) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFEAF8F1'}};
       });
     };
-
     sortedProducts().forEach(p=>{
       addOwnerRow(p.code,p,false);
       ensureSubProducts(p).forEach(sp=>addOwnerRow('> '+sp.code,sp,true));
     });
-    ws.columns.forEach((col,i)=>col.width=i===0?28:13);
-
+    ws.columns.forEach((col,i)=>{
+      if(i===0) col.width=28;
+      else if(i===1) col.width=16;
+      else if(i===headerLabels.length-1) col.width=34;
+      else col.width=13;
+    });
     const buffer=await wb.xlsx.writeBuffer();
     const saved=await saveExcelBuffer(buffer,`ECON_WIP_Export_${todayISO()}.xlsx`);
-    if(saved) showToast('Excel report with sub-products generated');
+    if(saved) showToast('Excel report generated: manual stages grouped under OTHERS with details in REMARKS');
   }
 
   // ---------- Image export: single product's stage table as a PNG (matches the product detail screen) ----------
@@ -2564,7 +2582,7 @@
     if(!product) return null;
     const subProducts=ensureSubProducts(product);
     if((product.stages||[]).length===0 && subProducts.length===0) return null;
-    const SCALE=2, width=502, headerHeight=44, rowHeight=34, subHeaderHeight=32;
+    const SCALE=2, width=502, headerHeight=48, rowHeight=36, subHeaderHeight=35;
     const rows=[];
     (product.stages||[]).forEach(st=>rows.push({type:'stage',name:displayStageName(st),qty:stageQty(st)}));
     rows.push({type:'total',name:'TOTAL',qty:productTotalQty(product)});
@@ -2581,7 +2599,7 @@
 
     ctx.fillStyle='#FFFFFF'; ctx.fillRect(0,0,width,height);
     ctx.fillStyle='#3DD68C'; ctx.fillRect(0,0,width,headerHeight);
-    ctx.fillStyle='#14231C'; ctx.font='bold 18px Arial,sans-serif';
+    ctx.fillStyle='#14231C'; ctx.font='bold 21px Arial,sans-serif';
     ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillText(product.code,width/2,headerHeight/2);
 
@@ -2590,12 +2608,12 @@
       const h=r.type==='subheader'?subHeaderHeight:rowHeight;
       if(r.type==='subheader'){
         ctx.fillStyle='#EAF8F1'; ctx.fillRect(0,y,width,h);
-        ctx.fillStyle='#174A32'; ctx.font='bold 14px Arial,sans-serif';
+        ctx.fillStyle='#174A32'; ctx.font='bold 16px Arial,sans-serif';
         ctx.textAlign='center'; ctx.textBaseline='middle';
         ctx.fillText(r.name,width/2,y+h/2);
       }else{
         ctx.fillStyle=r.type==='total'?'#E9E9E9':'#FFFFFF'; ctx.fillRect(0,y,width,h);
-        ctx.fillStyle='#111111'; ctx.font='bold 13px Arial,sans-serif';
+        ctx.fillStyle='#111111'; ctx.font='bold 16px Arial,sans-serif';
         ctx.textAlign='center'; ctx.textBaseline='middle';
         ctx.fillText(r.name,colSplit/2,y+h/2);
         ctx.fillText(String(r.qty??0),colSplit+(width-colSplit)/2,y+h/2);
@@ -3008,15 +3026,23 @@
 
 
   function buildExcelRowsFromState(){
-    const cols=getReportStageColumns();
+    // Normal report uses a fixed OTHERS column for all manual/custom stages.
+    // The original stage name and quantity are listed in REMARKS.
     const makeRow=(label,owner)=>{
-      const sums={}; cols.forEach(c=>sums[c]=0);
-      (owner?.stages||[]).forEach(s=>{
-        const key=resolveStageKey(s), col=key===OTHERS_KEY?displayStageName(s):key;
-        if(Object.prototype.hasOwnProperty.call(sums,col)) sums[col]+=stageQty(s);
+      const sums={}; [...STAGE_COLUMNS,OTHERS_KEY].forEach(c=>sums[c]=0);
+      const custom=[];
+      (owner?.stages||[]).forEach(st=>{
+        const key=resolveStageKey(st), qty=stageQty(st);
+        if(key===OTHERS_KEY){
+          sums[OTHERS_KEY]+=qty;
+          const name=String(st.name||st.stageName||st.label||st.customName||'Manual Entry').trim()||'Manual Entry';
+          if(qty) if(qty>0) custom.push(`${name}: ${qty}`);
+        } else if(Object.prototype.hasOwnProperty.call(sums,key)){
+          sums[key]+=qty;
+        }
       });
-      const total=cols.reduce((sum,c)=>sum+(sums[c]||0),0);
-      return {product:label,sums,total,remarks:''};
+      const total=TOTAL_COLUMNS.reduce((sum,c)=>sum+(sums[c]||0),0);
+      return {product:label,month:fmtMonth(owner?.month),sums,total,remarks:custom.join(', ')};
     };
     const rows=[];
     sortedProducts().forEach(p=>{
@@ -3055,7 +3081,7 @@
 
   function renderExcelReport(scroll){
     const rows=buildExcelRowsFromState();
-    const headers=['PRODUCT',...getReportStageColumns(),'TOTAL'];
+    const headers=['PRODUCT','MONTH',...STAGE_COLUMNS,'OTHERS','TOTAL','REMARKS'];
     scroll.className='dashboard-scroll';
     scroll.innerHTML=`
       <div class="dashboard-head">
@@ -3091,6 +3117,7 @@
                   ${rows.map((r,ri)=>`
                     <tr data-report-row="${ri}">
                       <td>${escapeHtml(r.product)}</td>
+                      <td data-col="MONTH">${escapeHtml(r.month||'')}</td>
                       ${STAGE_COLUMNS.map(c=>`<td data-col="${escapeAttr(c)}">${r.sums[c]||''}</td>`).join('')}
                       <td data-col="OTHERS">${r.sums[OTHERS_KEY]||''}</td>
                       <td class="report-total" data-col="TOTAL">${r.total||''}</td>
@@ -3100,7 +3127,7 @@
                 </tbody>
               </table>
             </div>
-            <div class="excel-note">Read-only report. Sub-products are shown as separate rows with their own stage quantities. Custom stages are shown by their actual stage name.</div>
+            <div class="excel-note">Read-only report. Sub-products are shown as separate rows with their own stage quantities. All manual/custom stages are grouped under OTHERS; their stage names and quantities appear in REMARKS.</div>
           </div>
         </div>
 
