@@ -902,6 +902,66 @@
   .sidebar{scrollbar-width:thin;}
   @media(max-width:899px){.mini-calc{margin-top:10px;}.mini-calc-key{height:39px;}.mini-calc-display{height:48px;font-size:27px;}}
 </style>
+
+<style id="supply-report-css">
+.sr-wrap{max-width:1180px;margin:0 auto;padding:16px 18px 34px}
+.sr-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:15px}
+.sr-title{font-size:22px;font-weight:850;color:#f4f5ff}.sr-sub{font-size:11px;color:var(--dim);margin-top:4px}
+.sr-btn{border:0;border-radius:10px;padding:10px 14px;font-weight:800;color:#fff;background:linear-gradient(120deg,var(--c1),var(--c2));cursor:pointer}
+.sr-btn.secondary{background:#29204d;border:1px solid #463675}
+.sr-tools{display:grid;grid-template-columns:1fr 1fr 1fr auto auto;gap:8px;align-items:center;margin:12px 0}
+.sr-tools input{min-width:0;width:100%;box-sizing:border-box;background:#fff;color:#211a42;border:1px solid #8c7cc4;border-radius:10px;padding:10px 12px}
+.sr-tools input::placeholder{color:#77708d}
+.sr-wrap input[type="date"],.sr-wrap input[type="time"]{color-scheme:light;background:#fff!important;color:#211a42!important;border:1px solid #8c7cc4!important;accent-color:#6d4aff}
+.sr-wrap input[type="date"]::-webkit-calendar-picker-indicator,.sr-wrap input[type="time"]::-webkit-calendar-picker-indicator{opacity:1;cursor:pointer;filter:none}
+.sr-result{border:1px solid #49377e;background:linear-gradient(135deg,#211a42,#17102f);border-radius:12px;padding:11px 14px;margin:10px 0 12px;color:#eee9ff;font-size:12px;line-height:1.7}
+.sr-result b{color:#fff}.sr-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin:8px 0}.sr-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px}
+.sr-table tr.sr-pending-1 td{background:#fff0c2!important}.sr-table tr.sr-pending-2 td{background:#ffd9dd!important}.sr-table tr.sr-pending-0 td{background:#e9f7ef!important}.sr-status{font-weight:800}.sr-status.pending{color:#a35b00}.sr-status.sent{color:#087443}
+.sr-choice-group{display:flex;align-items:center;justify-content:center;gap:5px;min-width:118px}
+.sr-choice-btn{width:24px;height:24px;min-width:24px;padding:0;border:1px solid transparent;border-radius:20px;display:inline-flex;align-items:center;justify-content:center;font-size:0;font-weight:900;cursor:pointer;white-space:nowrap;transition:width .16s ease,padding .16s ease,background .16s ease}
+.sr-choice-btn::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.sr-choice-btn.active{width:auto;min-width:72px;height:28px;padding:0 10px;font-size:10px;gap:5px}
+.sr-choice-btn.active::before{width:7px;height:7px}
+.sr-choice-btn:disabled{opacity:.72;cursor:wait;filter:saturate(.65)}
+.sr-choice-btn.shared{background:#d9f8e8;color:#087443;border-color:#8bd8ae}
+.sr-choice-btn.pending{background:#ffe0e3;color:#b42336;border-color:#f1a3ad}
+.sr-choice-btn.engg{background:#dceaff;color:#1858a8;border-color:#9bbef4}
+.sr-choice-btn.none{background:#eef0f4;color:#626b78;border-color:#cbd0d8}
+.sr-choice-btn.active::before{content:""}
+.sr-choice-btn .sr-choice-label{display:none}
+.sr-choice-btn.active .sr-choice-label{display:inline}
+.sr-choice-wait{font-size:9px!important;width:auto!important;min-width:70px!important;padding:0 8px!important}
+.sr-refresh-order{border:1px solid #5b4b91!important;background:#29204d!important;color:#f4f0ff!important}.sr-refresh-order:active{transform:translateY(1px)}
+.sr-remarks{max-width:220px;white-space:normal!important;overflow-wrap:anywhere}
+.sr-table-wrap{overflow:auto;border:1px solid #34275F;border-radius:12px;background:#fff}
+.sr-table{width:100%;min-width:900px;border-collapse:collapse;font:12px Arial,sans-serif;color:#171233;text-align:center}
+.sr-table th,.sr-table td{padding:9px 8px;border:1px solid #d9dce3;text-align:center;vertical-align:middle;white-space:nowrap}
+.sr-table th{background:#BEDCEA;position:sticky;top:0;z-index:1}
+.sr-table td.qty{text-align:center;font-weight:800}
+.sr-table td.time{font-family:Arial,sans-serif;font-size:11px;min-width:210px}
+.sr-inline-datetime{display:flex;align-items:center;justify-content:center;gap:5px;min-width:205px}
+.sr-inline-datetime input{box-sizing:border-box;height:29px;min-width:0;border:1px solid #a9b8c8;border-radius:7px;background:#fff;color:#211a42;padding:3px 5px;font:11px Arial,sans-serif;color-scheme:light}
+.sr-inline-datetime input[type=date]{width:126px}
+.sr-inline-datetime input[type=time]{width:82px}
+.sr-inline-datetime input:focus{outline:2px solid #8b70ed;outline-offset:1px}
+.sr-wrap .sr-inline-datetime input[type="date"],.sr-wrap .sr-inline-datetime input[type="time"]{border:0!important;background:transparent!important;box-shadow:none;outline:none}
+.sr-wrap .sr-inline-datetime input:focus{outline:none;background:rgba(109,74,255,.08)!important}
+.sr-wrap .sr-inline-datetime input{cursor:pointer}
+.sr-wrap .sr-inline-datetime input.is-empty{color:transparent!important}
+.sr-wrap .sr-inline-datetime input.is-empty::-webkit-datetime-edit,.sr-wrap .sr-inline-datetime input.is-empty::-webkit-datetime-edit-fields-wrapper{opacity:0}
+.sr-wrap .sr-inline-datetime input.is-empty:focus::-webkit-datetime-edit,.sr-wrap .sr-inline-datetime input.is-empty:focus::-webkit-datetime-edit-fields-wrapper{opacity:1}
+.sr-inline-datetime.readonly{font-family:Consolas,monospace;font-size:11px}
+.sr-act{display:flex;justify-content:flex-end;align-items:center;gap:5px}.sr-act button{width:27px;height:27px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;padding:4px;cursor:pointer;background:#eee9ff;color:#46318e}.sr-act button svg{width:14px;height:14px}.sr-act button.del{background:#ffe5ea;color:#a62240}.sr-table th:last-child,.sr-table td:last-child{text-align:right;padding-right:10px}.sr-fields select{width:100%;background:#211a42;border:1px solid #49377e;color:#fff;border-radius:9px;padding:10px;font:13px var(--sans)}.sr-fields small{display:block;margin-top:4px;font-size:10px;color:var(--dim)}
+.sr-form{display:none;border:1px solid #49377e;background:#17102F;border-radius:14px;padding:14px;margin:12px 0}
+.sr-form.open{display:block}.sr-form-title{font-size:15px;font-weight:800;margin-bottom:12px}
+.sr-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sr-fields label{display:block;font-size:10px;color:var(--dim);font-weight:800;text-transform:uppercase;margin-bottom:5px}
+.sr-fields input{width:100%;background:#211a42;border:1px solid #49377e;color:#fff;border-radius:9px;padding:10px;font:13px var(--sans)}
+.sr-fields input[type="date"],.sr-fields input[type="time"]{color-scheme:light;background:#fff;color:#211a42}
+.sr-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.sr-empty{text-align:center;color:var(--dim);padding:30px 12px}
+@media(max-width:700px){.sr-wrap{padding:12px 9px}.sr-tools{grid-template-columns:1fr 1fr}.sr-fields{grid-template-columns:1fr}.sr-fields>div[style*="grid-column"]{grid-column:span 1!important}.sr-title{font-size:19px}}
+</style>
 </head>
 <body>
 <style>
@@ -1007,6 +1067,9 @@
       </button>
       <button class="side-nav-btn" data-side-nav="reports">
         <span class="side-nav-icon">▤</span><span>Reports</span>
+      </button>
+      <button class="side-nav-btn" data-side-nav="supplyreport">
+        <span class="side-nav-icon">📦</span><span>Supply Report</span>
       </button>
       <button class="side-nav-btn" data-side-nav="analytics">
         <span class="side-nav-icon">◒</span><span>Analytics</span>
@@ -1391,6 +1454,10 @@
     if(String(pw)!==String(u.password)){ authMessage('Invalid User ID or password'); return; }
 
     currentUser={id, role:u.role || 'user', access:u.access || 'write'};
+    // Recalculate Supply Report priority order once for every fresh login.
+    // Subsequent status changes / Firestore snapshots must preserve that order.
+    srOrderNeedsRefresh=true;
+    srOrderIds=[];
     showApp(currentUser);
     authMessage('');
     try{
@@ -1699,6 +1766,16 @@
 
 
   // ---------- Firestore sync (shared, multi-user) ----------
+  // Supply Report edits not yet confirmed saved. Every server snapshot replaces `state`,
+  // so these are re-applied on top of it; otherwise fast clicks get overwritten and revert.
+  const srPendingEdits = {};
+  function srApplyPending(st){
+    const list = st && Array.isArray(st.supplyReports) ? st.supplyReports : [];
+    Object.keys(srPendingEdits).forEach(id=>{
+      const rec = list.find(x=>x.id===id);
+      if(rec) Object.assign(rec, srPendingEdits[id]); else delete srPendingEdits[id];
+    });
+  }
   let stateLoaded = false;   // true only after a real snapshot has arrived
   let backupDoneToday = false;
   let syncedRev = 0;         // revision of the server copy this device last saw
@@ -1709,6 +1786,8 @@
       if(docSnap.exists){
         const incoming = docSnap.data() || {};
         if(!Array.isArray(incoming.products)) incoming.products = [];
+        if(!Array.isArray(incoming.supplyReports)) incoming.supplyReports = [];
+        srApplyPending(incoming);
         state = incoming;
         stateLoaded = true;
         syncedRev = Number(incoming._rev||0);
@@ -1724,7 +1803,7 @@
         render();
       } else {
         // IMPORTANT: never auto-create dummy products. Show empty state and warn.
-        state = { products: [] };
+        state = { products: [], supplyReports: [] };
         stateLoaded = true;
         syncedRev = 0;
         syncStatus = 'err';
@@ -1749,7 +1828,8 @@
     try{
       const snap = await stateDocRef.get();
       if(snap.exists){
-        const d = snap.data() || {}; if(!Array.isArray(d.products)) d.products=[];
+        const d = snap.data() || {}; if(!Array.isArray(d.products)) d.products=[]; if(!Array.isArray(d.supplyReports)) d.supplyReports=[];
+        srApplyPending(d);
         state = d; syncedRev = Number(d._rev||0); lastCount = d.products.length;
       }
       render();
@@ -1780,6 +1860,7 @@
         tx.set(stateDocRef, state);
       });
       syncedRev = newRev; lastCount = n; syncStatus='on';
+      return true;
     }catch(e){
       if(e && e.code==='rev-conflict'){
         showToast('Someone else updated the data. Latest data loaded — please redo your last change.');
@@ -2071,6 +2152,12 @@
       render();
     }else if(view==='products'){
       nav = [{view:'products'}];
+      searchOpen = false; searchTerm = '';
+      closeDashboardModal();
+      pushInternalHistory();
+      render();
+    }else if(view==='supplyreport'){
+      nav = [{view:'products'}, {view:'supplyreport'}];
       searchOpen = false; searchTerm = '';
       closeDashboardModal();
       pushInternalHistory();
@@ -3685,6 +3772,218 @@
     scroll.querySelectorAll('[data-so-del]').forEach(b=>b.onclick=()=>deleteShiftEntry(shiftEntries[b.dataset.soDel]));
   }
 
+
+  // ---------- Customer supply report tracking ----------
+  function srLocalDateTimeValue(iso){
+    if(!iso)return {date:'',time:''};
+    const d=new Date(iso);if(isNaN(d))return {date:'',time:''};
+    const pad=n=>String(n).padStart(2,'0');
+    return {date:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,time:`${pad(d.getHours())}:${pad(d.getMinutes())}`};
+  }
+  function srFormatDate(value){
+    if(!value) return '—';
+    const d=new Date(value+'T00:00:00');
+    return isNaN(d) ? escapeHtml(value) : d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+  }
+  function srStatus(x){return ['Pending','Shared','Engg'].includes(x?.logStatus)?x.logStatus:'Pending';}
+  function srTestReportStatus(x){return ['-','Shared','Pending'].includes(x?.testReportStatus)?x.testReportStatus:'-';}
+  function srOpenForm(item=null){
+    if(!canWrite){showToast('Read-only access');return;}
+    const form=document.getElementById('srForm');if(!form)return;
+    document.getElementById('srEditId').value=item?.id||'';
+    document.getElementById('srInvoiceDate').value=item?.invoiceDate||todayISO();
+    document.getElementById('srInvoiceNumber').value=item?.invoiceNumber||'';
+    document.getElementById('srProductNumber').value=item?.productNumber||'';
+    document.getElementById('srQty').value=item?.qty??'';
+    document.getElementById('srFormTitle').textContent=item?'Edit Supply Report':'Add Supply Report';
+    document.getElementById('srSave').textContent=item?'Update Record':'Save Invoice';
+    form.classList.add('open');document.getElementById('srInvoiceNumber').focus();
+  }
+  function srCloseForm(){document.getElementById('srForm')?.classList.remove('open');}
+  function srSaveRecord(){
+    const id=document.getElementById('srEditId').value;
+    const invoiceDate=document.getElementById('srInvoiceDate').value;
+    const invoiceNumber=document.getElementById('srInvoiceNumber').value.trim();
+    const productNumber=document.getElementById('srProductNumber').value.trim();
+    const qty=Number(document.getElementById('srQty').value);
+    if(!invoiceDate||!invoiceNumber||!productNumber||!Number.isFinite(qty)||qty<=0){showToast('Please fill invoice date, invoice number, product number and valid quantity');return;}
+    if(!Array.isArray(state.supplyReports))state.supplyReports=[];
+    if(id){
+      const rec=state.supplyReports.find(x=>x.id===id);if(!rec)return;
+      Object.assign(rec,{invoiceDate,invoiceNumber,productNumber,qty,updatedAt:new Date().toISOString()});
+      showToast('Supply report updated');
+    }else{
+      const srNewId=uid();srOrderIds.unshift(srNewId);state.supplyReports.unshift({id:srNewId,invoiceDate,invoiceNumber,productNumber,qty,sharedDate:'',sharedTime:'',sharedAt:'',logStatus:'Pending',statusCycleStep:0,testReportStatus:'-',createdAt:new Date().toISOString()});
+      showToast('Invoice added with Pending status');
+    }
+    saveState();srCloseForm();render();
+  }
+  function srExport(){
+    const rows=[['Invoice Date','Invoice Number','Product Number','Qty','Status','Test Report','Report Shared Date','Report Shared Time']];
+    (state.supplyReports||[]).forEach(x=>rows.push([x.invoiceDate,x.invoiceNumber,x.productNumber,x.qty,srStatus(x),srTestReportStatus(x),x.sharedDate||srLocalDateTimeValue(x.sharedAt).date,x.sharedTime||srLocalDateTimeValue(x.sharedAt).time]));
+    const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Customer_Supply_Report_Tracking.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);showToast('Supply report exported');
+  }
+  function srAgeDays(invoiceDate){
+    if(!invoiceDate)return 0;const a=new Date(invoiceDate+'T00:00:00');const b=new Date();b.setHours(0,0,0,0);return Math.max(0,Math.floor((b-a)/86400000));
+  }
+  // Supply Report order is calculated at login and then held steady until
+  // the user presses Refresh Order. Re-renders from Firestore/status saves
+  // must not silently change the visible order.
+  let srOrderIds=[];
+  let srOrderNeedsRefresh=true;
+  function srPrioritySorted(records){
+    return [...records].sort((a,b)=>{
+      const ap=srStatus(a)==='Pending',bp=srStatus(b)==='Pending';
+      if(ap!==bp)return ap?-1:1;
+      if(ap){const ageDiff=srAgeDays(b.invoiceDate)-srAgeDays(a.invoiceDate);if(ageDiff)return ageDiff;}
+      return String(b.invoiceDate||'').localeCompare(String(a.invoiceDate||''));
+    });
+  }
+  function srRefreshOrderState(){
+    srOrderIds=srPrioritySorted(Array.isArray(state?.supplyReports)?state.supplyReports:[]).map(x=>x.id);
+    srOrderNeedsRefresh=false;
+  }
+  // Edits are applied instantly in memory, kept in srPendingEdits until the save is confirmed,
+  // and saved after a very short debounce. Rapid clicks are therefore never lost or reverted.
+  const srSaveTimers=new Map();
+  function srQueueEdit(id,fields){
+    const rec=(state.supplyReports||[]).find(x=>x.id===id);if(!rec)return null;
+    fields.updatedAt=new Date().toISOString();
+    srPendingEdits[id]=Object.assign(srPendingEdits[id]||{},fields);
+    Object.assign(rec,fields);
+    if(srSaveTimers.has(id))clearTimeout(srSaveTimers.get(id));
+    srSaveTimers.set(id,window.setTimeout(()=>srFlushEdit(id,0),150));
+    return rec;
+  }
+  async function srFlushEdit(id,attempt){
+    srSaveTimers.delete(id);
+    const sent=srPendingEdits[id];if(!sent)return;
+    const snapshot={...sent};
+    const ok=await saveState();
+    if(ok===true){
+      const cur=srPendingEdits[id];
+      if(cur){Object.keys(snapshot).forEach(k=>{if(cur[k]===snapshot[k])delete cur[k];});if(!Object.keys(cur).length)delete srPendingEdits[id];}
+    }else if(attempt<2&&srPendingEdits[id]&&!srSaveTimers.has(id)){
+      // save conflicted / failed: latest data was reloaded with our edit re-applied, so try again
+      srApplyPending(state);
+      srSaveTimers.set(id,window.setTimeout(()=>srFlushEdit(id,attempt+1),300));
+    }
+  }
+  function srApplyStatusUI(row,rec){
+    if(!row)return;
+    const value=srStatus(rec);
+    row.querySelectorAll('[data-sr-set-status]').forEach(b=>{
+      const active=b.dataset.srValue===value;
+      b.classList.toggle('active',active);b.setAttribute('aria-pressed',active?'true':'false');
+      const label=b.getAttribute('aria-label')||'';
+      b.innerHTML=active?`<span class="sr-choice-label">${escapeHtml(label)}</span>`:'';
+    });
+    row.classList.remove('sr-pending-0','sr-pending-1','sr-pending-2');
+    if(value==='Pending'){const age=srAgeDays(rec.invoiceDate);row.classList.add(age>=2?'sr-pending-2':age===1?'sr-pending-1':'sr-pending-0');}
+  }
+  function srSetStatus(id,value,button){
+    const rec=(state.supplyReports||[]).find(x=>x.id===id);if(!rec||srStatus(rec)===value)return;
+    srQueueEdit(id,{logStatus:value,statusCycleStep:['Pending','Shared','Engg'].indexOf(value)});
+    srApplyStatusUI(button?.closest('tr'),rec);
+  }
+  function srSetTestReport(id,value){
+    const rec=(state.supplyReports||[]).find(x=>x.id===id);if(!rec||srTestReportStatus(rec)===value)return;
+    srQueueEdit(id,{testReportStatus:value});
+    render();
+  }
+  function srChoiceButtons(id,kind,current,options){
+    return `<div class="sr-choice-group">${options.map(opt=>{
+      const active=current===opt.value;
+      const cls=kind==='status'?opt.value.toLowerCase():opt.value==='-'?'none':opt.value.toLowerCase();
+      const attr=kind==='status'?`data-sr-set-status="${escapeAttr(id)}" data-sr-value="${opt.value}"`:`data-sr-set-test="${escapeAttr(id)}" data-sr-value="${opt.value}"`;
+      return `<button type="button" class="sr-choice-btn ${cls}${active?' active':''}" ${attr} title="${opt.label}" aria-label="${opt.label}" aria-pressed="${active}">${active?`<span class="sr-choice-label">${opt.label}</span>`:''}</button>`;
+    }).join('')}</div>`;
+  }
+  function renderSupplyReport(scroll){
+    const all=Array.isArray(state.supplyReports)?state.supplyReports:[];
+    const invoiceTerm=(document.getElementById('srInvoiceSearch')?.value||'').trim().toLowerCase();
+    const productTerm=(document.getElementById('srProductSearch')?.value||'').trim().toLowerCase();
+    const startDate=(document.getElementById('srStartDate')?.value||'').trim();
+    const applied=document.getElementById('srSearchApplied')?.value==='yes';
+    const matches=applied?all.filter(x=>(!invoiceTerm||String(x.invoiceNumber||'').trim().toLowerCase()===invoiceTerm)&&(!productTerm||String(x.productNumber||'').trim().toLowerCase()===productTerm)&&(!startDate||String(x.invoiceDate||'')>=startDate)):all;
+    if(srOrderNeedsRefresh && stateLoaded)srRefreshOrderState();
+    const orderIndex=new Map(srOrderIds.map((id,i)=>[id,i]));
+    // Keep known rows in their saved order. Newly-added records are shown
+    // at the TOP until an explicit refresh (or the next login) recalculates priorities.
+    const rows=[...matches].sort((a,b)=>{
+      const ai=orderIndex.has(a.id)?orderIndex.get(a.id):-1;
+      const bi=orderIndex.has(b.id)?orderIndex.get(b.id):-1;
+      if(ai===-1&&bi===-1)return String(b.createdAt||'').localeCompare(String(a.createdAt||''));
+      return ai-bi;
+    });
+    scroll.className='scroll';
+    scroll.innerHTML=`
+      <div class="sr-wrap">
+        <div class="sr-head"><div><div class="sr-title">Customer Supply Report</div><div class="sr-sub">Pending invoices are shown first, prioritised by oldest invoice date.</div></div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap"><button class="sr-btn secondary sr-refresh-order" id="srRefreshOrder" type="button">↻ Refresh Order</button><button class="sr-btn secondary" id="srExport">⇩ Export Excel / CSV</button>${canWrite?'<button class="sr-btn" id="srAdd">＋ Add Invoice</button>':''}</div>
+        </div>
+        <div class="sr-form" id="srForm">
+          <div class="sr-form-title" id="srFormTitle">Add Invoice</div><input type="hidden" id="srEditId">
+          <div class="sr-fields">
+            <div><label>Invoice Date</label><input type="date" id="srInvoiceDate"></div>
+            <div><label>Invoice Number</label><input type="text" id="srInvoiceNumber" placeholder="Enter invoice number"></div>
+            <div><label>Product Number</label><input type="text" id="srProductNumber" placeholder="Enter product number"></div>
+            <div><label>Quantity</label><input type="number" id="srQty" min="1" step="1" placeholder="Enter quantity"></div>
+          </div>
+          <div class="sr-form-actions"><button class="sr-btn secondary" id="srCancel">Cancel</button><button class="sr-btn" id="srSave">Save Invoice</button></div>
+        </div>
+        <form class="sr-tools" id="srSearchForm">
+          <input id="srInvoiceSearch" type="search" placeholder="Full Invoice Number" value="${escapeAttr(invoiceTerm)}">
+          <input id="srProductSearch" type="search" placeholder="Full Product Number" value="${escapeAttr(productTerm)}">
+          <input id="srStartDate" type="date" title="Invoice date from" value="${escapeAttr(startDate)}">
+          <button class="sr-btn" type="submit" id="srSearchSubmit">Search</button><button class="sr-btn secondary" type="button" id="srClear">Clear</button>
+          <input type="hidden" id="srSearchApplied" value="${applied?'yes':'no'}">
+        </form>
+        <div class="sr-legend"><span><i class="sr-dot" style="background:#e9f7ef"></i>Today pending</span><span><i class="sr-dot" style="background:#fff0c2"></i>1 day pending</span><span><i class="sr-dot" style="background:#ffd9dd"></i>2+ days pending (urgent)</span></div>
+        <div class="sr-table-wrap"><table class="sr-table">
+          <thead><tr><th>#</th><th>Invoice Date</th><th>Invoice Number</th><th>Product Number</th><th>Qty</th><th>Report Shared Date &amp; Time</th><th>Status</th><th>Test Report</th>${canWrite?'<th>Action</th>':''}</tr></thead>
+          <tbody>${rows.length?rows.map((x,i)=>{const age=srAgeDays(x.invoiceDate);const status=srStatus(x);const pending=status==='Pending';const cls=pending?(age>=2?'sr-pending-2':age===1?'sr-pending-1':'sr-pending-0'):'';const dt=srLocalDateTimeValue(x.sharedAt);const sharedDate=x.sharedDate||dt.date;const sharedTime=x.sharedTime||dt.time;const statusClass=status.toLowerCase();return `<tr class="${cls}" data-sr-row="${escapeAttr(x.id)}" data-sr-invoice-date="${escapeAttr(x.invoiceDate||'')}"><td>${i+1}</td><td>${srFormatDate(x.invoiceDate)}</td><td><b>${escapeHtml(x.invoiceNumber||'')}</b></td><td>${escapeHtml(x.productNumber||'')}</td><td class="qty">${Number(x.qty)||0}</td><td class="time">${canWrite?`<div class="sr-inline-datetime"><input type="date" class="sr-shared-date${sharedDate?'':' is-empty'}" data-sr-shared-date="${escapeAttr(x.id)}" value="${escapeAttr(sharedDate)}" aria-label="Report shared date" title="Select report shared date"><input type="time" class="sr-shared-time${sharedTime?'':' is-empty'}" data-sr-shared-time="${escapeAttr(x.id)}" value="${escapeAttr(sharedTime)}" aria-label="Report shared time" title="Select report shared time"></div>`:`<span class="sr-inline-datetime readonly">${sharedDate&&sharedTime?`${srFormatDate(sharedDate)} ${escapeHtml(sharedTime)}`:'—'}</span>`}</td><td>${canWrite?srChoiceButtons(x.id,'status',status,[{value:'Shared',label:'SHARED'},{value:'Pending',label:'PENDING'},{value:'Engg',label:'ENGG'}]):`<span class="sr-choice-btn active ${status.toLowerCase()}"><span class="sr-choice-label">${status.toUpperCase()}</span></span>`}</td><td>${canWrite?srChoiceButtons(x.id,'test',srTestReportStatus(x),[{value:'Shared',label:'SHARED'},{value:'Pending',label:'PENDING'},{value:'-',label:'—'}]):`<span class="sr-choice-btn active ${srTestReportStatus(x)==='-'?'none':srTestReportStatus(x).toLowerCase()}"><span class="sr-choice-label">${srTestReportStatus(x).toUpperCase()}</span></span>`}</td>${canWrite?`<td><div class="sr-act"><button data-sr-edit="${x.id}" title="Edit">${icon('pencil')}</button><button class="del" data-sr-del="${x.id}" title="Delete">${icon('trash')}</button></div></td>`:''}</tr>`;}).join(''):`<tr><td colspan="${canWrite?9:8}" class="sr-empty">No matching supply report records.</td></tr>`}</tbody>
+        </table></div>
+      </div>`;
+    document.getElementById('srAdd')?.addEventListener('click',()=>srOpenForm());
+    document.getElementById('srCancel')?.addEventListener('click',srCloseForm);
+    document.getElementById('srSave')?.addEventListener('click',srSaveRecord);
+    document.getElementById('srExport')?.addEventListener('click',srExport);
+    document.getElementById('srRefreshOrder')?.addEventListener('click',()=>{
+      srRefreshOrderState();
+      renderSupplyReport(scroll);
+      showToast('Invoice priority order refreshed');
+    });
+    document.getElementById('srSearchForm')?.addEventListener('submit',ev=>{ev.preventDefault();document.getElementById('srSearchApplied').value='yes';renderSupplyReport(scroll);});
+    document.getElementById('srClear')?.addEventListener('click',()=>{document.getElementById('srInvoiceSearch').value='';document.getElementById('srProductSearch').value='';document.getElementById('srStartDate').value='';document.getElementById('srSearchApplied').value='no';renderSupplyReport(scroll);});
+    scroll.querySelectorAll('[data-sr-set-status]').forEach(b=>b.addEventListener('click',()=>srSetStatus(b.dataset.srSetStatus,b.dataset.srValue,b)));
+    scroll.querySelectorAll('[data-sr-set-test]').forEach(b=>b.addEventListener('click',()=>srSetTestReport(b.dataset.srSetTest,b.dataset.srValue)));
+    // Date and time are edited directly inside the Report Shared Date & Time cell.
+    // Save changes without re-rendering so the current row order stays unchanged.
+    const saveInlineSharedDateTime=(id)=>{
+      const rec=(state.supplyReports||[]).find(x=>x.id===id);if(!rec)return;
+      const dateInput=scroll.querySelector(`[data-sr-shared-date="${CSS.escape(id)}"]`);
+      const timeInput=scroll.querySelector(`[data-sr-shared-time="${CSS.escape(id)}"]`);
+      if(!dateInput||!timeInput)return;
+      const sharedDate=dateInput.value||'',sharedTime=timeInput.value||'';
+      const fields={sharedDate,sharedTime,sharedAt:(sharedDate&&sharedTime)?new Date(`${sharedDate}T${sharedTime}`).toISOString():''};
+      // Date + time both entered -> status becomes Shared automatically
+      const autoShare=!!(sharedDate&&sharedTime)&&srStatus(rec)==='Pending';
+      if(autoShare){fields.logStatus='Shared';fields.statusCycleStep=1;}
+      srQueueEdit(id,fields);
+      dateInput.classList.toggle('is-empty',!sharedDate);timeInput.classList.toggle('is-empty',!sharedTime);
+      if(autoShare)srApplyStatusUI(dateInput.closest('tr'),rec);
+    };
+    scroll.querySelectorAll('[data-sr-shared-date]').forEach(input=>{input.addEventListener('change',()=>saveInlineSharedDateTime(input.dataset.srSharedDate));input.addEventListener('click',()=>{try{input.showPicker&&input.showPicker();}catch(e){}});});
+    scroll.querySelectorAll('[data-sr-shared-time]').forEach(input=>{input.addEventListener('change',()=>saveInlineSharedDateTime(input.dataset.srSharedTime));input.addEventListener('click',()=>{try{input.showPicker&&input.showPicker();}catch(e){}});});
+    document.getElementById('srInvoiceNumber')?.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();document.getElementById('srProductNumber')?.focus();}});
+    document.getElementById('srProductNumber')?.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();document.getElementById('srQty')?.focus();}});
+    document.getElementById('srQty')?.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();srSaveRecord();}});
+    scroll.querySelectorAll('[data-sr-edit]').forEach(b=>b.addEventListener('click',()=>srOpenForm(all.find(x=>x.id===b.dataset.srEdit))));
+    scroll.querySelectorAll('[data-sr-del]').forEach(b=>b.addEventListener('click',()=>{const rec=all.find(x=>x.id===b.dataset.srDel);if(!rec)return;if(confirm(`Delete supply report record ${rec.invoiceNumber} / ${rec.productNumber}?`)){state.supplyReports=all.filter(x=>x.id!==rec.id);saveState();render();}}));
+  }
+
   // ---------- Rendering ----------
   function render(){
     if(!state) return;
@@ -3725,6 +4024,21 @@
       document.getElementById('reportsBackBtn').onclick=()=>goBack();
       const sideToggle=document.getElementById('sideToggleBtn');
       if(sideToggle) sideToggle.onclick=()=>sidebar?.classList.toggle('open');
+    }
+    else if(n.view==='supplyreport'){
+      setSideActive('supplyreport');
+      appbar.innerHTML = `<div class="appbar-row">
+        <button class="side-toggle" id="sideToggleBtn" title="Menu">☰</button>
+        <button class="back-btn" id="supplyBackBtn" title="Back">${icon('back')}</button>
+        <div class="appbar-title root">Supply Report Tracking</div>
+        <button class="icon-btn" id="logoutBtn" title="Logout">${icon('logout')}</button>
+      </div>`;
+      searchWrap.classList.remove('open');
+      renderSupplyReport(scroll);
+      fab.style.display='none';
+      document.getElementById('logoutBtn').onclick=window.__auth.logout;
+      document.getElementById('supplyBackBtn').onclick=goBack;
+      document.getElementById('sideToggleBtn')?.addEventListener('click',()=>sidebar?.classList.toggle('open'));
     }
     else if(n.view==='dashboard'){
       setSideActive('dashboard');
