@@ -554,6 +554,11 @@
 .so-toolbar label{font-size:11px;color:var(--dim);font-weight:700;display:flex;align-items:center;gap:7px}
 .so-toolbar input,.so-toolbar select{background:#17102F;color:#fff;border:1px solid var(--rule);border-radius:10px;padding:9px 10px;font-family:var(--sans);font-weight:600}
 .so-toolbar .so-spacer{flex:1}
+.so-range-label{font-size:11px;color:var(--dim);font-weight:700;display:flex;align-items:center;gap:6px}
+.so-range-label input{color-scheme:light;background:#fff!important;color:#211a42!important;border:1px solid #8c7cc4;border-radius:10px;padding:9px 10px;font-family:var(--sans);font-weight:600;accent-color:#6d4aff}
+.so-toolbar input[type="date"]{color-scheme:light;background:#fff!important;color:#211a42!important;border:1px solid #8c7cc4;border-radius:10px;accent-color:#6d4aff}
+.so-toolbar input[type="date"]::-webkit-calendar-picker-indicator{opacity:1;cursor:pointer;filter:none}
+
 .so-navbtn{border:1px solid var(--rule);background:#17102F;color:#fff;border-radius:10px;width:36px;height:38px;cursor:pointer;font-size:16px}
 .so-btn{border:1px solid var(--rule);background:#211A42;color:#fff;border-radius:10px;padding:9px 13px;font-weight:700;cursor:pointer}
 .so-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
@@ -909,7 +914,8 @@
 .sr-title{font-size:22px;font-weight:850;color:#f4f5ff}.sr-sub{font-size:11px;color:var(--dim);margin-top:4px}
 .sr-btn{border:0;border-radius:10px;padding:10px 14px;font-weight:800;color:#fff;background:linear-gradient(120deg,var(--c1),var(--c2));cursor:pointer}
 .sr-btn.secondary{background:#29204d;border:1px solid #463675}
-.sr-tools{display:grid;grid-template-columns:1fr 1fr 1fr auto auto;gap:8px;align-items:center;margin:12px 0}
+.sr-compact-action{padding:10px 13px;min-width:72px;white-space:nowrap}
+.sr-tools{display:grid;grid-template-columns:minmax(150px,.82fr) minmax(170px,1fr) minmax(125px,.62fr) minmax(155px,.9fr) auto auto;gap:8px;align-items:center;margin:12px 0}
 .sr-tools input{min-width:0;width:100%;box-sizing:border-box;background:#fff;color:#211a42;border:1px solid #8c7cc4;border-radius:10px;padding:10px 12px}
 .sr-tools input::placeholder{color:#77708d}
 .sr-wrap input[type="date"],.sr-wrap input[type="time"]{color-scheme:light;background:#fff!important;color:#211a42!important;border:1px solid #8c7cc4!important;accent-color:#6d4aff}
@@ -960,6 +966,7 @@
 .sr-fields input[type="date"],.sr-fields input[type="time"]{color-scheme:light;background:#fff;color:#211a42}
 .sr-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .sr-empty{text-align:center;color:var(--dim);padding:30px 12px}
+@media(max-width:1050px){.sr-tools{grid-template-columns:1fr 1fr 1fr}.sr-tools #srSearchSubmit,.sr-tools #srClear{justify-self:stretch}}
 @media(max-width:700px){.sr-wrap{padding:12px 9px}.sr-tools{grid-template-columns:1fr 1fr}.sr-fields{grid-template-columns:1fr}.sr-fields>div[style*="grid-column"]{grid-column:span 1!important}.sr-title{font-size:19px}}
 </style>
 </head>
@@ -3600,31 +3607,67 @@
 
   async function exportShiftDay(){
     if(typeof ExcelJS==='undefined'){ showToast('Export library failed to load — check connection'); return; }
-    const list=soDayEntries(shiftDate,'all');
-    if(!list.length){ showToast('No entries for this date'); return; }
-    const wb=new ExcelJS.Workbook(); const ws=wb.addWorksheet('Shift Output');
-    const heads=['DATE','SHIFT','SUPERVISOR','PRODUCT','STAGE','PLAN QTY','REQ MANPOWER','AVAIL MANPOWER','ACHIVED QTY','ACHIEVEMENT %','REMARKS'];
+    const from=document.getElementById('soExportFrom')?.value||'';
+    const to=document.getElementById('soExportTo')?.value||'';
+    if(!from||!to){ showToast('Select From Date and To Date'); return; }
+    if(from>to){ showToast('From Date cannot be after To Date'); return; }
+    const list=Object.values(shiftEntries)
+      .filter(e=>!e.deleted && e.date>=from && e.date<=to)
+      .sort((a,b)=>String(a.date).localeCompare(String(b.date)) ||
+        (a.shift===b.shift ? String(a.createdAt||'').localeCompare(String(b.createdAt||'')) : (a.shift==='General'?-1:1)));
+    if(!list.length){ showToast('No shift output entries in this date range'); return; }
+
+    const wb=new ExcelJS.Workbook();
+    const ws=wb.addWorksheet('Shift Output');
+    const heads=['DATE','SHIFT','SUPERVISOR','PRODUCT','STAGE','PLAN QTY','REQ MANPOWER','AVAIL MANPOWER','ACHIVED QTY','EFFICIENCY','REMARKS'];
     ws.addRow(heads);
     const border={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};
-    ws.getRow(1).eachCell(c=>{ c.font={bold:true,name:'Arial',size:10}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFBEDCEA'}}; c.alignment={horizontal:'center',vertical:'middle',wrapText:true}; c.border=border; });
-    list.forEach(e=>{
-      const pv=soPctVal(soNum(e.achievedQty),soNum(e.planQty));
-      const r=ws.addRow([e.date,e.shift.toUpperCase(),e.supervisor||'',e.product,e.stage,soNum(e.planQty),soNum(e.reqManpower),soNum(e.availManpower),soNum(e.achievedQty),pv===null?'':pv/100,e.remarks||'']);
-      r.eachCell(c=>{ c.font={name:'Arial',size:10}; c.border=border; c.alignment={horizontal:'center',vertical:'middle',wrapText:true}; });
-      r.getCell(10).numFmt='0%';
+    ws.getRow(1).height=28;
+    ws.getRow(1).eachCell(c=>{
+      c.font={bold:true,name:'Arial',size:10};
+      c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFBEDCEA'}};
+      c.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+      c.border=border;
     });
-    const t=soSum(list); const tp=soPctVal(t.ach,t.plan);
-    const tr=ws.addRow(['TOTAL','','','','',t.plan,t.req,t.avail,t.ach,tp===null?'':tp/100,'']);
-    tr.eachCell(c=>{ c.font={bold:true,name:'Arial',size:10}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE9EEF2'}}; c.border=border; c.alignment={horizontal:'center'}; });
-    tr.getCell(10).numFmt='0%';
-    [12,9,18,20,18,10,14,15,13,14,34].forEach((w,i)=>ws.getColumn(i+1).width=w);
+    const byDate={};
+    list.forEach(e=>{ (byDate[e.date] ||= []).push(e); });
+    const dates=Object.keys(byDate).sort();
+    dates.forEach((date,di)=>{
+      const day=byDate[date];
+      let plan=0,req=0,avail=0,ach=0;
+      day.forEach(e=>{
+        const p=soNum(e.planQty), a=soNum(e.achievedQty);
+        plan+=p; req+=soNum(e.reqManpower); avail+=soNum(e.availManpower); ach+=a;
+        const r=ws.addRow([
+          e.date,e.shift.toUpperCase(),e.supervisor||'',e.product,e.stage,
+          p,soNum(e.reqManpower),soNum(e.availManpower),a,
+          p>0?a/p:0,e.remarks||''
+        ]);
+        r.eachCell(c=>{
+          c.font={name:'Arial',size:10};
+          c.border=border;
+          c.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+        });
+        r.getCell(10).numFmt='0.0%';
+      });
+      const total=ws.addRow(['TOTAL','','','','',plan,req,avail,ach,plan>0?ach/plan:0,'']);
+      total.height=22;
+      total.eachCell(c=>{
+        c.font={bold:true,name:'Arial',size:10};
+        c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE8E2F7'}};
+        c.border=border;
+        c.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+      });
+      total.getCell(10).numFmt='0.0%';
+      if(di<dates.length-1){ ws.addRow([]); ws.addRow([]); }
+    });
+    [13,11,20,22,20,12,16,17,14,13,36].forEach((w,i)=>ws.getColumn(i+1).width=w);
     ws.views=[{state:'frozen',ySplit:1}];
     const buf=await wb.xlsx.writeBuffer();
-    await saveExcelBuffer(buf,`ECON_Shift_Output_${shiftDate}.xlsx`);
+    await saveExcelBuffer(buf,`ECON_Shift_Output_${from}_to_${to}.xlsx`);
   }
 
-
-  // Share only the visible Shift Output table as a PNG. No header/cards/text/download.
+    // Share only the visible Shift Output table as a PNG. No header/cards/text/download.
   async function shareShiftImage(){
     const list=soDayEntries(shiftDate,shiftFilter);
     if(!list.length){ showToast('No entries for this date/shift'); return; }
@@ -3746,7 +3789,7 @@
         <span class="so-spacer"></span>
         ${canWrite?'<button class="excel-export-btn" id="soAdd">+ Add Output</button>':''}
         <button class="so-btn" id="soShare">${icon('share')} Share</button>
-        <button class="so-btn" id="soExport">Export Day</button>
+        <label class="so-range-label">From <input type="date" id="soExportFrom" value="${escapeAttr(shiftDate)}"></label><label class="so-range-label">To <input type="date" id="soExportTo" value="${escapeAttr(shiftDate)}"></label><button class="excel-export-btn" id="soExport">Export Excel</button>
       </div>
       <div class="so-cards">
         ${card('General Shift',dS)}${card('Night Shift',nS)}${card('Selected Day Total',tS)}
@@ -3905,8 +3948,9 @@
     const invoiceTerm=(document.getElementById('srInvoiceSearch')?.value||'').trim().toLowerCase();
     const productTerm=(document.getElementById('srProductSearch')?.value||'').trim().toLowerCase();
     const startDate=(document.getElementById('srStartDate')?.value||'').trim();
+    const testReportFilter=(document.getElementById('srTestReportFilter')?.value||'All').trim();
     const applied=document.getElementById('srSearchApplied')?.value==='yes';
-    const matches=applied?all.filter(x=>(!invoiceTerm||String(x.invoiceNumber||'').trim().toLowerCase()===invoiceTerm)&&(!productTerm||String(x.productNumber||'').trim().toLowerCase()===productTerm)&&(!startDate||String(x.invoiceDate||'')>=startDate)):all;
+    const matches=all.filter(x=>(!applied||((!invoiceTerm||String(x.invoiceNumber||'').trim().toLowerCase()===invoiceTerm)&&(!productTerm||String(x.productNumber||'').trim().toLowerCase()===productTerm)&&(!startDate||String(x.invoiceDate||'')>=startDate)))&&(testReportFilter==='All'||srTestReportStatus(x)===testReportFilter));
     if(srOrderNeedsRefresh && stateLoaded)srRefreshOrderState();
     const orderIndex=new Map(srOrderIds.map((id,i)=>[id,i]));
     // Keep known rows in their saved order. Newly-added records are shown
@@ -3937,7 +3981,13 @@
           <input id="srInvoiceSearch" type="search" placeholder="Full Invoice Number" value="${escapeAttr(invoiceTerm)}">
           <input id="srProductSearch" type="search" placeholder="Full Product Number" value="${escapeAttr(productTerm)}">
           <input id="srStartDate" type="date" title="Invoice date from" value="${escapeAttr(startDate)}">
-          <button class="sr-btn" type="submit" id="srSearchSubmit">Search</button><button class="sr-btn secondary" type="button" id="srClear">Clear</button>
+          <select id="srTestReportFilter" title="Filter by Test Report status" aria-label="Filter by Test Report status" style="min-width:150px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#172554;font:inherit">
+            <option value="All" ${testReportFilter==='All'?'selected':''}>All Test Reports</option>
+            <option value="Pending" ${testReportFilter==='Pending'?'selected':''}>Pending</option>
+            <option value="Shared" ${testReportFilter==='Shared'?'selected':''}>Shared</option>
+            <option value="-" ${testReportFilter==='-'?'selected':''}>Not Added</option>
+          </select>
+          <button class="sr-btn sr-compact-action" type="submit" id="srSearchSubmit">Search</button><button class="sr-btn sr-compact-action" type="button" id="srClear">Clear</button>
           <input type="hidden" id="srSearchApplied" value="${applied?'yes':'no'}">
         </form>
         <div class="sr-legend"><span><i class="sr-dot" style="background:#e9f7ef"></i>Today pending</span><span><i class="sr-dot" style="background:#fff0c2"></i>1 day pending</span><span><i class="sr-dot" style="background:#ffd9dd"></i>2+ days pending (urgent)</span></div>
@@ -3956,7 +4006,8 @@
       showToast('Invoice priority order refreshed');
     });
     document.getElementById('srSearchForm')?.addEventListener('submit',ev=>{ev.preventDefault();document.getElementById('srSearchApplied').value='yes';renderSupplyReport(scroll);});
-    document.getElementById('srClear')?.addEventListener('click',()=>{document.getElementById('srInvoiceSearch').value='';document.getElementById('srProductSearch').value='';document.getElementById('srStartDate').value='';document.getElementById('srSearchApplied').value='no';renderSupplyReport(scroll);});
+    document.getElementById('srClear')?.addEventListener('click',()=>{document.getElementById('srInvoiceSearch').value='';document.getElementById('srProductSearch').value='';document.getElementById('srStartDate').value='';document.getElementById('srTestReportFilter').value='All';document.getElementById('srSearchApplied').value='no';renderSupplyReport(scroll);});
+    document.getElementById('srTestReportFilter')?.addEventListener('change',()=>renderSupplyReport(scroll));
     scroll.querySelectorAll('[data-sr-set-status]').forEach(b=>b.addEventListener('click',()=>srSetStatus(b.dataset.srSetStatus,b.dataset.srValue,b)));
     scroll.querySelectorAll('[data-sr-set-test]').forEach(b=>b.addEventListener('click',()=>srSetTestReport(b.dataset.srSetTest,b.dataset.srValue)));
     // Date and time are edited directly inside the Report Shared Date & Time cell.
