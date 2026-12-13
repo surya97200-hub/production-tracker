@@ -969,6 +969,8 @@
 @media(max-width:1050px){.sr-tools{grid-template-columns:1fr 1fr 1fr}.sr-tools #srSearchSubmit,.sr-tools #srClear{justify-self:stretch}}
 @media(max-width:700px){.sr-wrap{padding:12px 9px}.sr-tools{grid-template-columns:1fr 1fr}.sr-fields{grid-template-columns:1fr}.sr-fields>div[style*="grid-column"]{grid-column:span 1!important}.sr-title{font-size:19px}}
 </style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js" async defer></script>
 </head>
 <body>
 <style>
@@ -1086,6 +1088,9 @@
       </button>
       <button class="side-nav-btn" data-side-nav="shiftoutput">
         <span class="side-nav-icon">⇄</span><span>Shift Output</span>
+      </button>
+      <button class="side-nav-btn" data-side-nav="drivemanager">
+        <span class="side-nav-icon">☁</span><span>Drive Reports</span>
       </button>
       <div class="sidebar-spacer"></div>
       <div class="mini-calc" id="miniCalc" aria-label="Basic calculator">
@@ -2169,8 +2174,9 @@
       closeDashboardModal();
       pushInternalHistory();
       render();
-    }else if(view==='attendance' || view==='shiftoutput'){
+    }else if(view==='attendance' || view==='shiftoutput' || view==='drivemanager'){
       nav = [{view:'products'}, {view}];
+      if(view==='drivemanager') nav = [{view:'products'}, {view:'drivemanager'}];
       searchOpen = false; searchTerm = '';
       closeDashboardModal();
       pushInternalHistory();
@@ -4046,7 +4052,17 @@
     const dotClass = syncStatus==='on' ? 'on' : (syncStatus==='err' ? 'err' : '');
     const sidebar = document.getElementById('sidebar');
 
-    if(n.view==='shiftoutput'){
+    if(n.view==='drivemanager'){
+      setSideActive('drivemanager');
+      appbar.innerHTML = `<div class="appbar-row"><button class="side-toggle" id="sideToggleBtn" title="Menu">☰</button><button class="back-btn" id="driveBackBtn" title="Back">${icon('back')}</button><div class="appbar-title root">Google Drive Reports</div><button class="icon-btn" id="logoutBtn" title="Logout">${icon('logout')}</button></div>`;
+      searchWrap.classList.remove('open');
+      renderDriveManager(scroll);
+      fab.style.display='none';
+      document.getElementById('logoutBtn').onclick=window.__auth.logout;
+      document.getElementById('driveBackBtn').onclick=goBack;
+      document.getElementById('sideToggleBtn')?.addEventListener('click',()=>sidebar?.classList.toggle('open'));
+    }
+    else if(n.view==='shiftoutput'){
       setSideActive('shiftoutput');
       appbar.innerHTML = `<div class="appbar-row"><button class="side-toggle" id="sideToggleBtn" title="Menu">☰</button><button class="back-btn" id="shiftBackBtn" title="Back">${icon('back')}</button><div class="appbar-title root">Shift Output</div><button class="icon-btn" id="logoutBtn" title="Logout">${icon('logout')}</button></div>`;
       searchWrap.classList.remove('open'); renderShiftOutput(scroll); fab.style.display='none';
@@ -4809,6 +4825,300 @@
 .wip-metric-label { color:#AAB8CA !important; }
 .wip-product-card { border-color:#344256 !important; }
 </style>
+
+<style id="econ-drive-manager-css">
+.drive-wrap{color:#f5f4ff}
+.drive-hero{padding:16px;border:1px solid #3b2c70;border-radius:15px;background:linear-gradient(120deg,rgba(91,140,255,.16),rgba(124,92,255,.16));margin-bottom:13px}
+.drive-hero h2{font-size:17px;margin:0 0 5px}.drive-hero p{font-size:11px;color:#a79fd6;margin:0;line-height:1.5}
+.drive-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.drive-btn{border:1px solid #463779;background:#241b48;color:#fff;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.drive-btn.primary{border:0;background:linear-gradient(120deg,#7c5cff,#ff5da2)}
+.drive-btn:disabled{opacity:.5;cursor:not-allowed}
+.drive-status{font-size:11px;color:#a79fd6;margin:8px 0;min-height:16px}
+.drive-root-line{padding:10px;border:1px solid #34275f;border-radius:10px;background:#17102f;font-size:11px;overflow-wrap:anywhere}
+.drive-create{display:flex;gap:8px;margin:12px 0}
+.drive-create input{min-width:0;flex:1;background:#1b1438;border:1px solid #3b2c70;border-radius:10px;padding:10px;color:#fff}
+.drive-product{border:1px solid #34275f;background:#17102f;border-radius:13px;margin:10px 0;overflow:hidden}
+.drive-product-head{display:flex;align-items:center;gap:8px;padding:11px}
+.drive-product-name{font-size:13px;font-weight:800;flex:1;overflow-wrap:anywhere}
+.drive-product-actions{display:flex;gap:5px}
+.drive-file-area{padding:0 11px 12px}
+.drive-file-section{border-top:1px solid #302454;padding-top:9px;margin-top:8px}
+.drive-file-title{font-size:11px;font-weight:800;color:#a79fd6;margin-bottom:7px;display:flex;align-items:center;gap:6px}
+.drive-file-row{display:flex;align-items:center;gap:8px;padding:7px 8px;background:#211a42;border-radius:8px;margin:5px 0;font-size:11px}
+.drive-file-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.drive-file-row a{color:#75c9ff;text-decoration:none;font-weight:700}
+.drive-small{font-size:10px;color:#a79fd6}
+.drive-empty{padding:12px;text-align:center;color:#a79fd6;font-size:11px}
+.drive-file-input{display:none}
+@media(min-width:900px){.drive-wrap{max-width:1000px;margin:0 auto}.drive-product-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.drive-product{margin:0}}
+</style>
+
+<script>
+/* ECON WIP Tracker - Google Drive Product Report Manager
+   API key is a browser key: restrict it to this site's HTTP referrer and
+   only Google Picker API + Google Drive API. Never put an OAuth client secret here. */
+const ECON_DRIVE_CONFIG = {
+  clientId: '91631971737-qi3r4pifdn31oajs6tm95714tand5lbh.apps.googleusercontent.com',
+  apiKey: 'AIzaSyAqLy3kQiQPd2ua56mSn-CBv3em29fsMaA',
+  scopes: 'https://www.googleapis.com/auth/drive.file'
+};
+let econDriveTokenClient = null;
+let econDriveAccessToken = null;
+let econDrivePickerReady = false;
+let econDriveApiReady = false;
+let econDriveSelectedProduct = null;
+let econDrivePendingType = null;
+const ECON_DRIVE_ROOT_KEY = 'econWipDriveRootFolderId_v1';
+
+function renderDriveManager(container){
+  container.className='dashboard-scroll';
+  container.innerHTML=`
+    <div class="drive-wrap">
+      <div class="drive-hero">
+        <h2>☁ Product Report Storage</h2>
+        <p>Create product folders manually from this page. Each product gets separate Excel Reports and PDF Reports sections. Files are stored in your Google Drive.</p>
+      </div>
+      <div class="drive-root-line" id="driveRootLine">Google Drive parent folder: Not selected</div>
+      <div class="drive-toolbar">
+        <button class="drive-btn primary" id="driveConnectBtn">Connect Google Drive</button>
+        <button class="drive-btn" id="driveChooseRootBtn">Select Parent Folder</button>
+        <button class="drive-btn" id="driveRefreshBtn">Refresh</button>
+      </div>
+      <div class="drive-status" id="driveStatus">Connect Google Drive, then select an existing parent folder in your Drive.</div>
+      <div class="drive-create">
+        <input id="driveProductName" type="text" maxlength="100" placeholder="Enter Product Number (e.g. A879-064-3214-00)">
+        <button class="drive-btn primary" id="driveCreateProductBtn">+ Create Folder</button>
+      </div>
+      <div class="drive-small">No product folders are created automatically. Use “Create Folder” whenever you need a new product.</div>
+      <div class="drive-product-list" id="driveProductList"><div class="drive-empty">Connect Drive and select a parent folder to view product folders.</div></div>
+    </div>`;
+  const rootId=localStorage.getItem(ECON_DRIVE_ROOT_KEY);
+  updateDriveRootLabel(rootId);
+  document.getElementById('driveConnectBtn').onclick=()=>connectEconomDrive();
+  document.getElementById('driveChooseRootBtn').onclick=()=>openEconomDrivePicker();
+  document.getElementById('driveRefreshBtn').onclick=()=>loadEconomProductFolders();
+  document.getElementById('driveCreateProductBtn').onclick=()=>createEconomProductFolder();
+  if(econDriveAccessToken && rootId) loadEconomProductFolders();
+}
+function driveStatus(message,isError=false){
+  const el=document.getElementById('driveStatus');
+  if(el){el.textContent=message;el.style.color=isError?'#ff8095':'#a79fd6';}
+}
+function updateDriveRootLabel(id){
+  const el=document.getElementById('driveRootLine');
+  if(el) el.textContent=id?`Google Drive parent folder selected • ID: ${id}`:'Google Drive parent folder: Not selected';
+}
+function driveReadyConfig(){
+  if(!ECON_DRIVE_CONFIG.apiKey || ECON_DRIVE_CONFIG.apiKey.includes('PASTE_')){
+    driveStatus('Add your restricted Google API Key in ECON_DRIVE_CONFIG.apiKey before connecting.',true);
+    return false;
+  }
+  return true;
+}
+function waitForGoogleIdentity(){
+  return new Promise((resolve,reject)=>{
+    let tries=0;
+    const timer=setInterval(()=>{
+      tries++;
+      if(window.google?.accounts?.oauth2){clearInterval(timer);resolve();}
+      else if(tries>60){clearInterval(timer);reject(new Error('Google sign-in library did not load. Refresh the page.'));}
+    },150);
+  });
+}
+async function connectEconomDrive(){
+  if(!driveReadyConfig()) return;
+  try{
+    await waitForGoogleIdentity();
+    econDriveTokenClient=google.accounts.oauth2.initTokenClient({
+      client_id:ECON_DRIVE_CONFIG.clientId,
+      scope:ECON_DRIVE_CONFIG.scopes,
+      callback:async response=>{
+        if(response.error){driveStatus('Google authorization failed: '+response.error,true);return;}
+        econDriveAccessToken=response.access_token;
+        driveStatus('Google Drive connected successfully.');
+        await loadEconomProductFolders();
+      }
+    });
+    econDriveTokenClient.requestAccessToken({prompt:econDriveAccessToken?'':'consent'});
+  }catch(e){console.error(e);driveStatus(e.message||'Could not connect Google Drive.',true);}
+}
+async function ensureDriveApi(){
+  if(econDriveApiReady) return;
+  await new Promise((resolve,reject)=>{
+    if(!window.gapi){reject(new Error('Google API library did not load.'));return;}
+    gapi.load('client:picker',{callback:resolve,onerror:()=>reject(new Error('Google Picker library failed to load.'))});
+  });
+  await gapi.client.init({apiKey:ECON_DRIVE_CONFIG.apiKey,discoveryDocs:['https://www.googleapis.com/discovery/v1/apis/drive/v3/rest']});
+  econDriveApiReady=true;
+  econDrivePickerReady=true;
+}
+async function openEconomDrivePicker(){
+  if(!driveReadyConfig()) return;
+  if(!econDriveAccessToken){driveStatus('First click Connect Google Drive.',true);return;}
+  try{
+    await ensureDriveApi();
+    const view=new google.picker.DocsView(google.picker.ViewId.FOLDERS)
+      .setSelectFolderEnabled(true).setIncludeFolders(true).setMimeTypes('application/vnd.google-apps.folder');
+    const picker=new google.picker.PickerBuilder()
+      .setDeveloperKey(ECON_DRIVE_CONFIG.apiKey)
+      .setAppId('1065634177485')
+      .setOAuthToken(econDriveAccessToken)
+      .addView(view)
+      .setCallback(data=>{
+        if(data.action===google.picker.Action.PICKED){
+          const folder=data.docs?.[0];
+          if(folder?.id){
+            localStorage.setItem(ECON_DRIVE_ROOT_KEY,folder.id);
+            updateDriveRootLabel(folder.id);
+            driveStatus('Parent folder selected: '+(folder.name||'Google Drive folder'));
+            loadEconomProductFolders();
+          }
+        }
+      }).build();
+    picker.setVisible(true);
+  }catch(e){console.error(e);driveStatus(e.message||'Could not open Google Picker.',true);}
+}
+async function driveApi(path,options={}){
+  if(!econDriveAccessToken) throw new Error('Connect Google Drive first.');
+  const response=await fetch('https://www.googleapis.com/drive/v3/'+path,{
+    ...options,headers:{Authorization:'Bearer '+econDriveAccessToken,...(options.headers||{})}
+  });
+  if(!response.ok){
+    const err=await response.json().catch(()=>({}));
+    throw new Error(err.error?.message||`Google Drive error (${response.status})`);
+  }
+  if(response.status===204) return {};
+  return response.json();
+}
+async function loadEconomProductFolders(){
+  const rootId=localStorage.getItem(ECON_DRIVE_ROOT_KEY);
+  updateDriveRootLabel(rootId);
+  if(!rootId){driveStatus('Select an existing parent folder first.');return;}
+  if(!econDriveAccessToken){driveStatus('Connect Google Drive first.');return;}
+  try{
+    driveStatus('Loading product folders…');
+    const q=encodeURIComponent(`'${rootId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const data=await driveApi(`files?q=${q}&fields=files(id,name,mimeType,webViewLink)&pageSize=100&orderBy=name`);
+    renderEconomProductFolders(data.files||[]);
+    driveStatus(`${(data.files||[]).length} product folder(s) found.`);
+  }catch(e){console.error(e);driveStatus(e.message,true);}
+}
+function renderEconomProductFolders(folders){
+  const list=document.getElementById('driveProductList');if(!list)return;
+  if(!folders.length){list.innerHTML='<div class="drive-empty">No product folders yet. Create your first product folder above.</div>';return;}
+  list.innerHTML=folders.map(f=>`
+    <section class="drive-product" data-drive-product="${escapeDriveHtml(f.id)}">
+      <div class="drive-product-head">
+        <span style="font-size:20px">📁</span><div class="drive-product-name">${escapeDriveHtml(f.name)}</div>
+        <div class="drive-product-actions">
+          <button class="drive-btn" data-drive-open="${escapeDriveHtml(f.id)}">Open</button>
+          <button class="drive-btn" data-drive-delete="${escapeDriveHtml(f.id)}" title="Delete product folder">Delete</button>
+        </div>
+      </div>
+      <div class="drive-file-area" id="driveFiles_${escapeDriveHtml(f.id)}"><div class="drive-empty">Click Open to view Excel and PDF files.</div></div>
+    </section>`).join('');
+  list.querySelectorAll('[data-drive-open]').forEach(b=>b.onclick=()=>openEconomProductFolder(b.dataset.driveOpen));
+  list.querySelectorAll('[data-drive-delete]').forEach(b=>b.onclick=()=>deleteEconomProductFolder(b.dataset.driveDelete));
+}
+async function createEconomProductFolder(){
+  const input=document.getElementById('driveProductName');
+  const name=(input?.value||'').trim();
+  const rootId=localStorage.getItem(ECON_DRIVE_ROOT_KEY);
+  if(!rootId){driveStatus('Select an existing parent folder first.',true);return;}
+  if(!name){driveStatus('Enter a product number.',true);input?.focus();return;}
+  try{
+    const q=encodeURIComponent(`'${rootId}' in parents and name='${name.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const existing=await driveApi(`files?q=${q}&fields=files(id,name)&pageSize=5`);
+    if((existing.files||[]).length){
+      driveStatus(`A folder named "${name}" already exists. Open the existing folder instead.`,true);
+      await loadEconomProductFolders();
+      return;
+    }
+    const body={name,mimeType:'application/vnd.google-apps.folder',parents:[rootId]};
+    await driveApi('files?fields=id,name,mimeType',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    input.value='';
+    driveStatus(`Product folder "${name}" created.`);
+    await loadEconomProductFolders();
+  }catch(e){console.error(e);driveStatus(e.message,true);}
+}
+async function openEconomProductFolder(folderId){
+  const area=document.getElementById('driveFiles_'+folderId);if(!area)return;
+  econDriveSelectedProduct=folderId;
+  area.innerHTML='<div class="drive-empty">Loading files…</div>';
+  try{
+    const q=encodeURIComponent(`'${folderId}' in parents and trashed=false`);
+    const data=await driveApi(`files?q=${q}&fields=files(id,name,mimeType,size,modifiedTime,webViewLink,webContentLink)&pageSize=100&orderBy=modifiedTime desc`);
+    const files=data.files||[];
+    const excels=files.filter(f=>/\.(xlsx?|xlsm|csv)$/i.test(f.name));
+    const pdfs=files.filter(f=>/\.pdf$/i.test(f.name));
+    const other=files.filter(f=>!excels.includes(f)&&!pdfs.includes(f));
+    area.innerHTML=`
+      <div class="drive-toolbar">
+        <button class="drive-btn primary" data-drive-upload="excel">+ Upload Excel</button>
+        <button class="drive-btn primary" data-drive-upload="pdf">+ Upload PDF</button>
+      </div>
+      <input class="drive-file-input" id="driveExcelInput_${folderId}" type="file" accept=".xlsx,.xls,.csv">
+      <input class="drive-file-input" id="drivePdfInput_${folderId}" type="file" accept=".pdf">
+      ${driveFileSection('Excel Reports',excels)}
+      ${driveFileSection('PDF Reports',pdfs)}
+      ${other.length?driveFileSection('Other Files',other):''}`;
+    area.querySelector('[data-drive-upload="excel"]').onclick=()=>{econDriveSelectedProduct=folderId;econDrivePendingType='excel';area.querySelector('#driveExcelInput_'+CSS.escape(folderId)).click();};
+    area.querySelector('[data-drive-upload="pdf"]').onclick=()=>{econDriveSelectedProduct=folderId;econDrivePendingType='pdf';area.querySelector('#drivePdfInput_'+CSS.escape(folderId)).click();};
+    area.querySelector('#driveExcelInput_'+CSS.escape(folderId)).onchange=e=>uploadEconomDriveFile(folderId,e.target.files[0]);
+    area.querySelector('#drivePdfInput_'+CSS.escape(folderId)).onchange=e=>uploadEconomDriveFile(folderId,e.target.files[0]);
+    area.querySelectorAll('[data-drive-delete-file]').forEach(b=>b.onclick=()=>deleteEconomDriveFile(b.dataset.driveDeleteFile,folderId));
+  }catch(e){console.error(e);area.innerHTML=`<div class="drive-empty">${escapeDriveHtml(e.message)}</div>`;}
+}
+function driveFileSection(title,files){
+  return `<div class="drive-file-section"><div class="drive-file-title">${title}</div>${
+    files.length?files.map(f=>`<div class="drive-file-row">
+      <span>${title.startsWith('Excel')?'📊':'📄'}</span>
+      <span class="drive-file-name">${escapeDriveHtml(f.name)} <span class="drive-small">${f.modifiedTime?new Date(f.modifiedTime).toLocaleDateString():''}</span></span>
+      <a href="${escapeDriveHtml(f.webViewLink||('https://drive.google.com/file/d/'+f.id+'/view'))}" target="_blank" rel="noopener">View</a>
+      <a href="https://drive.google.com/uc?export=download&id=${encodeURIComponent(f.id)}" target="_blank" rel="noopener">Download</a>
+      <button class="drive-btn" data-drive-delete-file="${escapeDriveHtml(f.id)}">Delete</button>
+    </div>`).join(''):'<div class="drive-empty">No files uploaded.</div>'
+  }</div>`;
+}
+async function uploadEconomDriveFile(folderId,file){
+  if(!file)return;
+  const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);
+  const isExcel=/\.(xlsx?|xlsm|csv)$/i.test(file.name);
+  if(!isPdf&&!isExcel){driveStatus('Only PDF and Excel files are allowed.',true);return;}
+  try{
+    driveStatus('Uploading '+file.name+'…');
+    const metadata={name:file.name,mimeType:file.type||'application/octet-stream',parents:[folderId]};
+    const boundary='econ_wip_'+Date.now();
+    const body=new Blob([
+      '--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',
+      JSON.stringify(metadata)+'\r\n',
+      '--'+boundary+'\r\nContent-Type: '+(file.type||'application/octet-stream')+'\r\n\r\n',
+      file,'\r\n--'+boundary+'--'
+    ],{type:'multipart/related; boundary='+boundary});
+    const response=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink',{
+      method:'POST',headers:{Authorization:'Bearer '+econDriveAccessToken},body
+    });
+    if(!response.ok){const err=await response.json().catch(()=>({}));throw new Error(err.error?.message||'Upload failed');}
+    driveStatus('Uploaded: '+file.name);
+    await openEconomProductFolder(folderId);
+  }catch(e){console.error(e);driveStatus(e.message,true);}
+}
+async function deleteEconomDriveFile(fileId,folderId){
+  if(!confirm('Delete this report from Google Drive?'))return;
+  try{await driveApi('files/'+encodeURIComponent(fileId),{method:'DELETE'});driveStatus('File deleted.');await openEconomProductFolder(folderId);}
+  catch(e){driveStatus(e.message,true);}
+}
+async function deleteEconomProductFolder(folderId){
+  if(!confirm('Delete this product folder and all files inside it from Google Drive? This cannot be undone.'))return;
+  try{await driveApi('files/'+encodeURIComponent(folderId),{method:'DELETE'});driveStatus('Product folder deleted.');await loadEconomProductFolders();}
+  catch(e){driveStatus(e.message,true);}
+}
+function escapeDriveHtml(value){
+  return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+</script>
+
 </body>
 </html>
 <style>
