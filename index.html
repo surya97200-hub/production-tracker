@@ -4852,6 +4852,23 @@
 .drive-empty{padding:12px;text-align:center;color:#a79fd6;font-size:11px}
 .drive-file-input{display:none}
 @media(min-width:900px){.drive-wrap{max-width:1000px;margin:0 auto}.drive-product-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.drive-product{margin:0}}
+/* Compact product rows: one product per line */
+.drive-hero{padding:11px 13px;margin-bottom:9px}
+.drive-hero h2{font-size:15px}
+.drive-toolbar{margin:8px 0;gap:6px}
+.drive-btn{padding:7px 10px;border-radius:8px;font-size:11px}
+.drive-create{margin:8px 0}
+.drive-product-list{display:flex;flex-direction:column;gap:5px}
+.drive-product{margin:0;border-radius:8px;background:#17102f}
+.drive-product-head{display:flex;align-items:center;gap:8px;padding:6px 9px;min-height:38px}
+.drive-product-name{font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drive-product-name:hover{color:#9bdcff}
+.drive-product-actions{margin-left:auto;flex-shrink:0}
+.drive-upload-one{white-space:nowrap;padding:6px 10px!important}
+.drive-file-area{padding:0 9px 9px}
+.drive-file-section{padding-top:6px;margin-top:6px}
+.drive-file-row{padding:6px 7px;margin:4px 0}
+@media(min-width:900px){.drive-wrap{max-width:1000px;margin:0 auto}.drive-product-list{display:flex;flex-direction:column;gap:5px}}
 </style>
 
 <script>
@@ -4860,7 +4877,7 @@
    only Google Picker API + Google Drive API. Never put an OAuth client secret here. */
 const ECON_DRIVE_CONFIG = {
   clientId: '91631971737-qi3r4pifdn31oajs6tm95714tand5lbh.apps.googleusercontent.com',
-  apiKey: 'AIzaSyAqLy3kQiQPd2ua56mSn-CBv3em29fsMaA',
+  apiKey: 'PASTE_YOUR_RESTRICTED_GOOGLE_API_KEY_HERE',
   scopes: 'https://www.googleapis.com/auth/drive.file'
 };
 let econDriveTokenClient = null;
@@ -5010,16 +5027,38 @@ function renderEconomProductFolders(folders){
   list.innerHTML=folders.map(f=>`
     <section class="drive-product" data-drive-product="${escapeDriveHtml(f.id)}">
       <div class="drive-product-head">
-        <span style="font-size:20px">📁</span><div class="drive-product-name">${escapeDriveHtml(f.name)}</div>
+        <div class="drive-product-name" role="button" tabindex="0" data-drive-open="${escapeDriveHtml(f.id)}" title="Click to view all uploaded files">${escapeDriveHtml(f.name)}</div>
         <div class="drive-product-actions">
-          <button class="drive-btn" data-drive-open="${escapeDriveHtml(f.id)}">Open</button>
-          <button class="drive-btn" data-drive-delete="${escapeDriveHtml(f.id)}" title="Delete product folder">Delete</button>
+          <button class="drive-btn primary drive-upload-one" data-drive-upload-product="${escapeDriveHtml(f.id)}">＋ Upload File</button>
+          <input class="drive-file-input" data-drive-product-input="${escapeDriveHtml(f.id)}" type="file" accept=".xlsx,.xls,.xlsm,.csv,.pdf">
         </div>
       </div>
-      <div class="drive-file-area" id="driveFiles_${escapeDriveHtml(f.id)}"><div class="drive-empty">Click Open to view Excel and PDF files.</div></div>
+      <div class="drive-file-area" id="driveFiles_${escapeDriveHtml(f.id)}" hidden><div class="drive-empty">Click the product number to view files.</div></div>
     </section>`).join('');
-  list.querySelectorAll('[data-drive-open]').forEach(b=>b.onclick=()=>openEconomProductFolder(b.dataset.driveOpen));
-  list.querySelectorAll('[data-drive-delete]').forEach(b=>b.onclick=()=>deleteEconomProductFolder(b.dataset.driveDelete));
+  list.querySelectorAll('[data-drive-open]').forEach(el=>{
+    const open=()=>toggleEconomProductFolder(el.dataset.driveOpen);
+    el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};
+  });
+  list.querySelectorAll('[data-drive-upload-product]').forEach(btn=>{
+    const id=btn.dataset.driveUploadProduct;
+    const input=list.querySelector(`[data-drive-product-input="${CSS.escape(id)}"]`);
+    btn.onclick=()=>input.click();
+    input.onchange=e=>{const file=e.target.files?.[0];if(file)uploadEconomDriveFile(id,file);e.target.value='';};
+  });
+}
+async function toggleEconomProductFolder(folderId){
+  const area=document.getElementById('driveFiles_'+folderId);if(!area)return;
+  const isOpen=!area.hidden;
+  area.hidden=isOpen;
+  if(!isOpen) await openEconomProductFolder(folderId);
+}
+async function ensureEconomSubfolder(parentId,name){
+  const safe=name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+  const q=encodeURIComponent(`'${parentId}' in parents and name='${safe}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const found=await driveApi(`files?q=${q}&fields=files(id,name)&pageSize=5`);
+  if(found.files?.length)return found.files[0].id;
+  const created=await driveApi('files?fields=id,name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',parents:[parentId]})});
+  return created.id;
 }
 async function createEconomProductFolder(){
   const input=document.getElementById('driveProductName');
@@ -5028,47 +5067,56 @@ async function createEconomProductFolder(){
   if(!rootId){driveStatus('Select an existing parent folder first.',true);return;}
   if(!name){driveStatus('Enter a product number.',true);input?.focus();return;}
   try{
-    const q=encodeURIComponent(`'${rootId}' in parents and name='${name.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const safe=name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    const q=encodeURIComponent(`'${rootId}' in parents and name='${safe}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
     const existing=await driveApi(`files?q=${q}&fields=files(id,name)&pageSize=5`);
+    let productId;
     if((existing.files||[]).length){
-      driveStatus(`A folder named "${name}" already exists. Open the existing folder instead.`,true);
-      await loadEconomProductFolders();
-      return;
+      productId=existing.files[0].id;
+      driveStatus(`Product folder "${name}" already exists. Checking report folders…`);
+    }else{
+      const created=await driveApi('files?fields=id,name,mimeType',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',parents:[rootId]})});
+      productId=created.id;
     }
-    const body={name,mimeType:'application/vnd.google-apps.folder',parents:[rootId]};
-    await driveApi('files?fields=id,name,mimeType',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    await ensureEconomSubfolder(productId,'Excel Reports');
+    await ensureEconomSubfolder(productId,'PDF Reports');
     input.value='';
-    driveStatus(`Product folder "${name}" created.`);
+    driveStatus(`Product "${name}" is ready. Excel Reports and PDF Reports folders are available.`);
     await loadEconomProductFolders();
   }catch(e){console.error(e);driveStatus(e.message,true);}
 }
 async function openEconomProductFolder(folderId){
   const area=document.getElementById('driveFiles_'+folderId);if(!area)return;
   econDriveSelectedProduct=folderId;
+  area.hidden=false;
   area.innerHTML='<div class="drive-empty">Loading files…</div>';
   try{
-    const q=encodeURIComponent(`'${folderId}' in parents and trashed=false`);
-    const data=await driveApi(`files?q=${q}&fields=files(id,name,mimeType,size,modifiedTime,webViewLink,webContentLink)&pageSize=100&orderBy=modifiedTime desc`);
-    const files=data.files||[];
-    const excels=files.filter(f=>/\.(xlsx?|xlsm|csv)$/i.test(f.name));
-    const pdfs=files.filter(f=>/\.pdf$/i.test(f.name));
-    const other=files.filter(f=>!excels.includes(f)&&!pdfs.includes(f));
+    const excelFolderId=await ensureEconomSubfolder(folderId,'Excel Reports');
+    const pdfFolderId=await ensureEconomSubfolder(folderId,'PDF Reports');
+    const [excelData,pdfData,legacyData]=await Promise.all([
+      driveApi(`files?q=${encodeURIComponent(`'${excelFolderId}' in parents and trashed=false`)}&fields=files(id,name,mimeType,size,modifiedTime,webViewLink)&pageSize=100&orderBy=modifiedTime desc`),
+      driveApi(`files?q=${encodeURIComponent(`'${pdfFolderId}' in parents and trashed=false`)}&fields=files(id,name,mimeType,size,modifiedTime,webViewLink)&pageSize=100&orderBy=modifiedTime desc`),
+      driveApi(`files?q=${encodeURIComponent(`'${folderId}' in parents and mimeType!='application/vnd.google-apps.folder' and trashed=false`)}&fields=files(id,name,mimeType,size,modifiedTime,webViewLink)&pageSize=100&orderBy=modifiedTime desc`)
+    ]);
+    const excels=excelData.files||[],pdfs=pdfData.files||[],legacy=legacyData.files||[];
+    const oldExcel=legacy.filter(f=>/\.(xlsx?|xlsm|csv)$/i.test(f.name));
+    const oldPdf=legacy.filter(f=>/\.pdf$/i.test(f.name));
+    const oldOther=legacy.filter(f=>!oldExcel.includes(f)&&!oldPdf.includes(f));
     area.innerHTML=`
-      <div class="drive-toolbar">
-        <button class="drive-btn primary" data-drive-upload="excel">+ Upload Excel</button>
-        <button class="drive-btn primary" data-drive-upload="pdf">+ Upload PDF</button>
-      </div>
-      <input class="drive-file-input" id="driveExcelInput_${folderId}" type="file" accept=".xlsx,.xls,.csv">
-      <input class="drive-file-input" id="drivePdfInput_${folderId}" type="file" accept=".pdf">
-      ${driveFileSection('Excel Reports',excels)}
-      ${driveFileSection('PDF Reports',pdfs)}
-      ${other.length?driveFileSection('Other Files',other):''}`;
-    area.querySelector('[data-drive-upload="excel"]').onclick=()=>{econDriveSelectedProduct=folderId;econDrivePendingType='excel';area.querySelector('#driveExcelInput_'+CSS.escape(folderId)).click();};
-    area.querySelector('[data-drive-upload="pdf"]').onclick=()=>{econDriveSelectedProduct=folderId;econDrivePendingType='pdf';area.querySelector('#drivePdfInput_'+CSS.escape(folderId)).click();};
-    area.querySelector('#driveExcelInput_'+CSS.escape(folderId)).onchange=e=>uploadEconomDriveFile(folderId,e.target.files[0]);
-    area.querySelector('#drivePdfInput_'+CSS.escape(folderId)).onchange=e=>uploadEconomDriveFile(folderId,e.target.files[0]);
+      <div class="drive-file-section"><div class="drive-file-title">📊 Excel Reports</div>${driveFileRows([...excels,...oldExcel])}</div>
+      <div class="drive-file-section"><div class="drive-file-title">📄 PDF Reports</div>${driveFileRows([...pdfs,...oldPdf])}</div>
+      ${oldOther.length?`<div class="drive-file-section"><div class="drive-file-title">Other Existing Files</div>${driveFileRows(oldOther)}</div>`:''}`;
     area.querySelectorAll('[data-drive-delete-file]').forEach(b=>b.onclick=()=>deleteEconomDriveFile(b.dataset.driveDeleteFile,folderId));
   }catch(e){console.error(e);area.innerHTML=`<div class="drive-empty">${escapeDriveHtml(e.message)}</div>`;}
+}
+function driveFileRows(files){
+  return files.length?files.map(f=>`<div class="drive-file-row">
+    <span>${/\.pdf$/i.test(f.name)?'📄':'📊'}</span>
+    <span class="drive-file-name">${escapeDriveHtml(f.name)} <span class="drive-small">${f.modifiedTime?new Date(f.modifiedTime).toLocaleDateString():''}</span></span>
+    <a href="${escapeDriveHtml(f.webViewLink||('https://drive.google.com/file/d/'+f.id+'/view'))}" target="_blank" rel="noopener">View</a>
+    <a href="https://drive.google.com/uc?export=download&id=${encodeURIComponent(f.id)}" target="_blank" rel="noopener">Download</a>
+    <button class="drive-btn" data-drive-delete-file="${escapeDriveHtml(f.id)}">Delete</button>
+  </div>`).join(''):'<div class="drive-empty">No files uploaded yet.</div>';
 }
 function driveFileSection(title,files){
   return `<div class="drive-file-section"><div class="drive-file-title">${title}</div>${
@@ -5087,8 +5135,9 @@ async function uploadEconomDriveFile(folderId,file){
   const isExcel=/\.(xlsx?|xlsm|csv)$/i.test(file.name);
   if(!isPdf&&!isExcel){driveStatus('Only PDF and Excel files are allowed.',true);return;}
   try{
-    driveStatus('Uploading '+file.name+'…');
-    const metadata={name:file.name,mimeType:file.type||'application/octet-stream',parents:[folderId]};
+    driveStatus('Preparing upload: '+file.name+'…');
+    const targetFolder=await ensureEconomSubfolder(folderId,isPdf?'PDF Reports':'Excel Reports');
+    const metadata={name:file.name,mimeType:file.type||'application/octet-stream',parents:[targetFolder]};
     const boundary='econ_wip_'+Date.now();
     const body=new Blob([
       '--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',
