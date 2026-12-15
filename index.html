@@ -341,13 +341,6 @@
   }
   .dashboard-total-label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.75);}
   .dashboard-total-num{font-family:var(--mono);font-size:24px;font-weight:700;margin-top:2px;}
-  .attendance-today-card .dashboard-total-label{font-weight:800;letter-spacing:.08em;}
-  .attendance-today-card .dashboard-total-num{font-size:22px;display:flex;align-items:center;gap:10px;white-space:nowrap;}
-  .attendance-today-card .today-total{color:#fff;}
-  .attendance-today-card .today-present{color:#42e8a1;}
-  .attendance-today-card .today-absent{color:#ff9aaa;}
-  .attendance-today-card .today-unmarked{color:#ffe49a;}
-  .attendance-today-card .today-sep{color:rgba(255,255,255,.72);font-weight:500;}
   .stage-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px;}
   .stage-card{
     border:1px solid var(--rule);background:linear-gradient(145deg,#211A42,#181230);
@@ -591,9 +584,6 @@
 .so-form{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .so-form .full{grid-column:1/-1}
 @media(max-width:899px){.so-cards{grid-template-columns:1fr}.so-form{grid-template-columns:1fr}.so-toolbar .so-spacer{display:none}}
-</style>
-<style id="attendance-css">
-.attendance-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}.attendance-toolbar label{font-size:11px;color:var(--dim);font-weight:700;display:flex;align-items:center;gap:7px}.attendance-toolbar input,.attendance-toolbar select{background:#17102F;color:#fff;border:1px solid var(--rule);border-radius:10px;padding:9px 10px;min-width:150px}.attendance-month-filter{display:flex;align-items:center;gap:7px}.attendance-month-filter select{font-family:var(--sans);font-weight:600}.attendance-actions{display:flex;gap:6px;flex-wrap:wrap}.att-order{font-family:var(--mono);font-weight:700;color:#6B5AA8}.att-delete{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--danger);cursor:pointer}.att-delete:active{background:#00000010}.att-order-input{width:70px!important;min-width:70px!important}.att-dash{color:#A79FD6}.attendance-legend{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 10px}.attendance-legend span{padding:5px 8px;border-radius:8px;font-size:10px;font-weight:700}.attendance-wrap{overflow:auto;border:1px solid #34275F;border-radius:12px;background:#fff}.attendance-table{border-collapse:collapse;width:max-content;min-width:100%;font-family:Arial,sans-serif;font-size:10px;color:#171233}.attendance-table th,.attendance-table td{border:1px solid #D5D9DD;padding:5px 6px;text-align:center;min-width:28px;height:30px}.attendance-table th{position:sticky;top:0;background:#BEDCEA;z-index:3}.attendance-table th:nth-child(1),.attendance-table td:nth-child(1){position:sticky;left:0;z-index:4;background:#EAF4F8;min-width:90px}.attendance-table th:nth-child(2),.attendance-table td:nth-child(2){position:sticky;left:90px;z-index:4;background:#F5FAFC;min-width:150px;text-align:left}.attendance-table th small{display:block;font-size:8px;opacity:.65}.attendance-table td{cursor:default}.attendance-table td[data-att]{cursor:pointer;font-weight:700}.att-p{background:#D8F6E6!important;color:#167A48}.att-a{background:#FFE0E5!important;color:#B21F3A}.att-s{background:#E6E2F8!important;color:#62539B}.att-h{background:#FFE8C2!important;color:#8A5A16}.att-empty{background:#fff;color:#A79FD6}.att-empty-row{padding:28px!important;text-align:center}.mono-cell{font-family:var(--mono)}.name-cell{font-weight:700}.attendance-overall{margin-top:14px}.attendance-overall-grid{display:flex;flex-direction:column;gap:7px}.attendance-person{display:grid;grid-template-columns:minmax(180px,1fr) 110px 110px 100px;gap:8px;align-items:center;background:#211A42;border:1px solid #2D2354;border-radius:10px;padding:9px;color:#fff}.attendance-person strong{display:block}.attendance-person small{display:block;color:var(--dim);font-family:var(--mono);margin-top:2px}.attendance-person span{font-size:11px;color:var(--dim)}.attendance-person b{color:#fff;font-family:var(--mono)}@media(max-width:899px){.attendance-person{grid-template-columns:1fr 1fr;gap:5px}.attendance-table{font-size:9px}.attendance-table th,.attendance-table td{min-width:27px;padding:4px}.attendance-table th:nth-child(1),.attendance-table td:nth-child(1){min-width:75px}.attendance-table th:nth-child(2),.attendance-table td:nth-child(2){left:75px;min-width:130px}}
 </style>
 
 <style id="wip-longpress-share-css">
@@ -1083,9 +1073,6 @@
       <button class="side-nav-btn" data-side-nav="analytics">
         <span class="side-nav-icon">◒</span><span>Analytics</span>
       </button>
-      <button class="side-nav-btn" data-side-nav="attendance">
-        <span class="side-nav-icon">✓</span><span>Dept Attendance</span>
-      </button>
       <button class="side-nav-btn" data-side-nav="shiftoutput">
         <span class="side-nav-icon">⇄</span><span>Shift Output</span>
       </button>
@@ -1181,6 +1168,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js"></script>
 
 <script>
   const firebaseConfig = {
@@ -1196,13 +1186,11 @@
   // the owner login must still respond instead of stopping the whole script.
   let db = null;
   let stateDocRef = null;
-  let attendanceDocRef = null;
   try {
     if (window.firebase && firebase.initializeApp) {
       firebase.initializeApp(firebaseConfig);
       db = firebase.firestore();
       stateDocRef = db.collection('productionTracker').doc('sharedState');
-      attendanceDocRef = db.collection('attendance').doc('sharedAttendance');
     }
   } catch (e) {
     console.warn('Firebase unavailable; running with local login fallback.', e);
@@ -1642,9 +1630,6 @@
   let productSelectionMode = false;
   let productLongPressTimer = null;
   let productLongPressTriggered = false;
-  let attendanceState = { employees:{}, months:{} };
-  let attendanceUnsub = null;
-  let attendanceMonth = todayISO().slice(0,7);
   const canWrite = user.role==='owner' || user.access==='write';
 
   // ---------- Back-button handling ----------
@@ -2174,7 +2159,7 @@
       closeDashboardModal();
       pushInternalHistory();
       render();
-    }else if(view==='attendance' || view==='shiftoutput' || view==='drivemanager'){
+    }else if(view==='shiftoutput' || view==='drivemanager'){
       nav = [{view:'products'}, {view}];
       if(view==='drivemanager') nav = [{view:'products'}, {view:'drivemanager'}];
       searchOpen = false; searchTerm = '';
@@ -3309,198 +3294,6 @@
     if(saved) showToast('Editable Excel report generated');
   }
 
-  // ---------- Department Attendance ----------
-  function attendanceMonthLabel(ym){
-    const [y,m]=String(ym).split('-').map(Number);
-    if(!y || !m) return ym;
-    return new Date(y,m-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'});
-  }
-  function attendanceDaysInMonth(ym){
-    const [y,m]=String(ym).split('-').map(Number);
-    return new Date(y,m,0).getDate();
-  }
-  function attendanceDate(ym,day){ return `${ym}-${String(day).padStart(2,'0')}`; }
-  function isSundayDate(iso){ return new Date(iso+'T00:00:00').getDay()===0; }
-  function ensureAttendanceState(){
-    if(!attendanceState || typeof attendanceState!=='object') attendanceState={employees:{},months:{}};
-    if(!attendanceState.employees) attendanceState.employees={};
-    if(!attendanceState.months) attendanceState.months={};
-    Object.values(attendanceState.employees).forEach((e,i)=>{
-      if(e.order==null) e.order=i+1;
-      if(e.active==null) e.active=true;
-    });
-  }
-  function getAttendanceMonth(ym){
-    ensureAttendanceState();
-    if(!attendanceState.months[ym]) attendanceState.months[ym]={days:{},holidays:{}};
-    if(!attendanceState.months[ym].days) attendanceState.months[ym].days={};
-    if(!attendanceState.months[ym].holidays) attendanceState.months[ym].holidays={};
-    return attendanceState.months[ym];
-  }
-  function attendanceStatus(ym,empId,day){
-    const iso=attendanceDate(ym,day);
-    if(isSundayDate(iso)) return 'S';
-    const month=getAttendanceMonth(ym);
-    if(month.holidays[iso]) return 'H';
-    return month.days[`${empId}_${iso}`] || '-';
-  }
-  function setAttendanceStatus(ym,empId,day,status){
-    const iso=attendanceDate(ym,day), month=getAttendanceMonth(ym), key=`${empId}_${iso}`;
-    delete month.holidays[iso];
-    if(status==='H'){ delete month.days[key]; month.holidays[iso]=true; }
-    else if(status==='P' || status==='A') month.days[key]=status;
-    else delete month.days[key];
-  }
-  function attendanceWorkingDays(ym){
-    const days=attendanceDaysInMonth(ym), month=getAttendanceMonth(ym); let n=0;
-    for(let d=1;d<=days;d++){
-      const iso=attendanceDate(ym,d);
-      if(!isSundayDate(iso) && !month.holidays[iso]) n++;
-    }
-    return n;
-  }
-  function attendanceEmpSummary(empId, uptoMonth=null){
-    ensureAttendanceState();
-    let working=0,present=0,absent=0,holidays=0;
-    const months=uptoMonth ? [uptoMonth] : Object.keys(attendanceState.months).sort();
-    months.forEach(ym=>{
-      const month=getAttendanceMonth(ym), days=attendanceDaysInMonth(ym);
-      for(let d=1;d<=days;d++){
-        const iso=attendanceDate(ym,d), st=attendanceStatus(ym,empId,d);
-        if(st==='S' || st==='H'){ holidays++; continue; }
-        working++;
-        if(st==='P') present++;
-        else if(st==='A') absent++;
-      }
-    });
-    return {working,present,absent,holidays};
-  }
-  function attendanceEmployeeList(){
-    ensureAttendanceState();
-    return Object.values(attendanceState.employees)
-      .filter(e=>e.active!==false)
-      .sort((a,b)=>Number(a.order||999999)-Number(b.order||999999) || String(a.name).localeCompare(String(b.name)));
-  }
-  function attendanceMonthOptions(){
-    const set=new Set(Object.keys(attendanceState.months||{}));
-    const now=new Date();
-    for(let i=0;i<24;i++){
-      const d=new Date(now.getFullYear(),now.getMonth()-i,1);
-      set.add(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`);
-    }
-    set.add(attendanceMonth);
-    return Array.from(set).sort().reverse();
-  }
-  async function saveAttendance(){
-    ensureAttendanceState();
-    try{ await attendanceDocRef.set(attendanceState); }
-    catch(e){ console.error(e); showToast('Attendance save failed — check connection'); }
-  }
-  function addEmployee(){
-    if(!window.__auth.isOwner()){showToast('Only owner can edit attendance');return;}
-    const maxOrder=attendanceEmployeeList().reduce((m,e)=>Math.max(m,Number(e.order)||0),0);
-    openSheet(`
-      <div class="sheet-handle"></div><div class="sheet-title">Add Employee</div>
-      <div class="field"><label>Employee No</label><input class="mono" id="attEmpNo" placeholder="e.g. EMP001"></div>
-      <div class="field"><label>Employee Name</label><input id="attEmpName" placeholder="Employee name"></div>
-      <div class="field"><label>Display Order</label><input class="mono att-order-input" type="number" min="1" id="attEmpOrder" value="${maxOrder+1}"></div>
-      <div class="sheet-actions"><button class="btn btn-ghost" id="cancelBtn">Cancel</button><button class="btn btn-primary" id="saveBtn">Add employee</button></div>`);
-    document.getElementById('cancelBtn').onclick=closeSheet;
-    document.getElementById('saveBtn').onclick=async()=>{
-      const no=document.getElementById('attEmpNo').value.trim(), name=document.getElementById('attEmpName').value.trim(), order=Math.max(1,Number(document.getElementById('attEmpOrder').value)||maxOrder+1);
-      if(!no||!name){showToast('Enter employee no and name');return;}
-      ensureAttendanceState();
-      if(Object.values(attendanceState.employees).some(e=>e.active!==false && String(e.empNo).toLowerCase()===no.toLowerCase())){showToast('Employee no already exists');return;}
-      const id=uid(); attendanceState.employees[id]={id,empNo:no,name,order,active:true,createdAt:new Date().toISOString()};
-      await saveAttendance(); closeSheet(); render();
-    };
-  }
-  function editEmployee(emp){
-    if(!window.__auth.isOwner()){showToast('Only owner can edit attendance');return;}
-    openSheet(`
-      <div class="sheet-handle"></div><div class="sheet-title">Edit Employee</div>
-      <div class="field"><label>Employee No</label><input class="mono" id="attEmpNo" value="${escapeAttr(emp.empNo)}"></div>
-      <div class="field"><label>Employee Name</label><input id="attEmpName" value="${escapeAttr(emp.name)}"></div>
-      <div class="field"><label>Display Order</label><input class="mono att-order-input" type="number" min="1" id="attEmpOrder" value="${Number(emp.order)||1}"></div>
-      <div class="sheet-actions"><button class="btn btn-ghost" id="cancelBtn">Cancel</button><button class="btn btn-primary" id="saveBtn">Save</button></div>`);
-    document.getElementById('cancelBtn').onclick=closeSheet;
-    document.getElementById('saveBtn').onclick=async()=>{
-      const no=document.getElementById('attEmpNo').value.trim(), name=document.getElementById('attEmpName').value.trim(), order=Math.max(1,Number(document.getElementById('attEmpOrder').value)||1);
-      if(!no||!name){showToast('Enter employee no and name');return;}
-      if(Object.values(attendanceState.employees).some(e=>e.id!==emp.id && e.active!==false && String(e.empNo).toLowerCase()===no.toLowerCase())){showToast('Employee no already exists');return;}
-      emp.empNo=no; emp.name=name; emp.order=order;
-      await saveAttendance(); closeSheet(); render();
-    };
-  }
-  async function deleteEmployee(emp){
-    if(!window.__auth.isOwner()){showToast('Only owner can delete attendance');return;}
-    if(!window.confirm(`Delete ${emp.empNo} - ${emp.name}? Attendance history will be kept as backup.`)) return;
-    // Soft-delete only. Keep the employee record + ALL month-wise attendance history
-    // in Firestore so previous-month backup is never lost.
-    emp.active=false;
-    emp.deletedAt=new Date().toISOString();
-    await saveAttendance(); render();
-  }
-  function renderAttendance(scroll){
-    ensureAttendanceState();
-    const ym=attendanceMonth, days=attendanceDaysInMonth(ym), emps=attendanceEmployeeList(), owner=window.__auth.isOwner();
-    const monthWorking=emps.reduce((sum,e)=>sum+attendanceEmpSummary(e.id,ym).working,0);
-    const monthPresent=emps.reduce((sum,e)=>sum+attendanceEmpSummary(e.id,ym).present,0);
-    const monthAbsent=emps.reduce((sum,e)=>sum+attendanceEmpSummary(e.id,ym).absent,0);
-
-    // Top-right card: show TODAY's attendance, independent of the selected backup month.
-    const todayISODate=todayISO();
-    const todayYm=todayISODate.slice(0,7);
-    const todayDay=Number(todayISODate.slice(8,10));
-    const todayTotal=emps.length;
-    let todayPresent=0, todayAbsent=0, todayNotMarked=0;
-    if(todayYm===ym && todayDay>=1 && todayDay<=days){
-      emps.forEach(e=>{
-        const st=attendanceStatus(todayYm,e.id,todayDay);
-        if(st==='P') todayPresent++;
-        else if(st==='A') todayAbsent++;
-        else if(st==='-') todayNotMarked++;
-      });
-    } else if(todayDay>=1 && todayDay<=attendanceDaysInMonth(todayYm)){
-      emps.forEach(e=>{
-        const st=attendanceStatus(todayYm,e.id,todayDay);
-        if(st==='P') todayPresent++;
-        else if(st==='A') todayAbsent++;
-        else if(st==='-') todayNotMarked++;
-      });
-    }
-    const monthOptions=attendanceMonthOptions().map(m=>`<option value="${m}" ${m===ym?'selected':''}>${attendanceMonthLabel(m)}</option>`).join('');
-    let html=`
-      <div class="dashboard-head">
-        <div><div class="dashboard-kicker">DEPARTMENT / ATTENDANCE</div><div class="dashboard-title">Dept Attendance</div><div class="dashboard-subtitle">Month-wise backup • Sunday = S • Holiday = H • Unmarked = -</div></div>
-        <div class="dashboard-total-card attendance-today-card"><div class="dashboard-total-label">TODAY</div><div class="dashboard-total-num"><span class="today-total">T-${todayTotal}</span><span class="today-sep">|</span><span class="today-present">P:${todayPresent}</span><span class="today-sep">|</span><span class="today-absent">A:${todayAbsent}</span><span class="today-sep">|</span><span class="today-unmarked">N:${todayNotMarked}</span></div></div>
-      </div>
-      <div class="attendance-toolbar">
-        <label class="attendance-month-filter">Month <select id="attendanceMonth">${monthOptions}</select></label>
-        ${owner?'<button class="excel-export-btn" id="addEmployeeBtn">+ Employee</button>':''}
-      </div>
-      <div class="attendance-legend"><span class="att-p">P Present</span><span class="att-a">A Absent</span><span class="att-h">H Holiday</span><span class="att-s">S Sunday</span><span class="att-empty">- Not Marked</span></div>
-      <div class="attendance-wrap"><table class="attendance-table"><thead><tr><th>Emp No</th><th>Employee Name</th>${Array.from({length:days},(_,i)=>`<th>${i+1}<small>${new Date(Number(ym.slice(0,4)),Number(ym.slice(5))-1,i+1).toLocaleDateString('en-US',{weekday:'short'}).slice(0,3)}</small></th>`).join('')}<th>Working</th><th>Present</th><th>Absent</th>${owner?'<th>Edit / Delete</th>':''}</tr></thead><tbody>
-      ${emps.length?emps.map(emp=>{const sum=attendanceEmpSummary(emp.id,ym); return `<tr><td class="mono-cell"><span class="att-order">${Number(emp.order)||0}</span> ${escapeHtml(emp.empNo)}</td><td class="name-cell">${escapeHtml(emp.name)}</td>${Array.from({length:days},(_,i)=>{const d=i+1,iso=attendanceDate(ym,d),st=attendanceStatus(ym,emp.id,d); const cls=st==='P'?'att-p':st==='A'?'att-a':st==='S'?'att-s':st==='H'?'att-h':'att-empty'; return `<td class="${cls}" data-att="${emp.id}|${d}">${st}</td>`}).join('')}<td>${sum.working}</td><td>${sum.present}</td><td>${sum.absent}</td>${owner?`<td><button class="edit-btn" data-att-edit="${emp.id}" title="Edit">${icon('pencil')}</button><button class="att-delete" data-att-del="${emp.id}" title="Delete">${icon('trash')}</button></td>`:''}</tr>`}).join(''):`<tr><td colspan="${days+(owner?6:5)}" class="att-empty-row">No employees. Owner can add employees.</td></tr>`}
-      </tbody></table></div>
-    `;
-    scroll.className='dashboard-scroll'; scroll.innerHTML=html;
-    document.getElementById('attendanceMonth')?.addEventListener('change',e=>{attendanceMonth=e.target.value||todayISO().slice(0,7);render();});
-    document.getElementById('addEmployeeBtn')?.addEventListener('click',addEmployee);
-    scroll.querySelectorAll('[data-att-edit]').forEach(btn=>btn.addEventListener('click',()=>editEmployee(attendanceState.employees[btn.dataset.attEdit])));
-    scroll.querySelectorAll('[data-att-del]').forEach(btn=>btn.addEventListener('click',()=>deleteEmployee(attendanceState.employees[btn.dataset.attDel])));
-    if(owner){
-      scroll.querySelectorAll('[data-att]').forEach(td=>td.addEventListener('click',async()=>{
-        const [empId,day]=td.dataset.att.split('|').map((v,i)=>i?Number(v):v), iso=attendanceDate(ym,day);
-        if(isSundayDate(iso)){showToast('Sunday is S');return;}
-        const current=attendanceStatus(ym,empId,day);
-        const cycle=current==='-'?'P':current==='P'?'A':current==='A'?'H':'-';
-        setAttendanceStatus(ym,empId,day,cycle); await saveAttendance(); render();
-      }));
-    }
-  }
-
-
   // ---------- Shift Output ----------
   let shiftEntries = {};              // id -> entry (live from Firestore collection "shiftOutput")
   let shiftDate = todayISO();
@@ -4069,13 +3862,6 @@
       document.getElementById('logoutBtn').onclick=window.__auth.logout; document.getElementById('shiftBackBtn').onclick=goBack;
       document.getElementById('sideToggleBtn')?.addEventListener('click',()=>sidebar?.classList.toggle('open'));
     }
-    else if(n.view==='attendance'){
-      setSideActive('attendance');
-      appbar.innerHTML = `<div class="appbar-row"><button class="side-toggle" id="sideToggleBtn" title="Menu">☰</button><button class="back-btn" id="attendanceBackBtn" title="Back">${icon('back')}</button><div class="appbar-title root">Attendance</div><button class="icon-btn" id="logoutBtn" title="Logout">${icon('logout')}</button></div>`;
-      searchWrap.classList.remove('open'); renderAttendance(scroll); fab.style.display='none';
-      document.getElementById('logoutBtn').onclick=window.__auth.logout; document.getElementById('attendanceBackBtn').onclick=goBack;
-      document.getElementById('sideToggleBtn')?.addEventListener('click',()=>sidebar?.classList.toggle('open'));
-    }
     else if(n.view==='reports'){
       setSideActive('reports');
       appbar.innerHTML = `<div class="appbar-row">
@@ -4529,11 +4315,6 @@
 
   // ---------- Start data sync ----------
   subscribeState();
-  attendanceUnsub = attendanceDocRef.onSnapshot((snap)=>{
-    attendanceState = snap.exists ? (snap.data() || {employees:{},months:{}}) : {employees:{},months:{}};
-    ensureAttendanceState();
-    if(currentNav().view==='attendance') render();
-  }, (err)=>{ console.error('Attendance sync error',err); });
   shiftCol().onSnapshot((snap)=>{
     const m={};
     snap.forEach(d=>{ const x=d.data()||{}; if(x.date && x.shift){ m[d.id]={...x,id:x.id||d.id,shift:(x.shift==='Day'?'General':x.shift)}; } });
@@ -4866,6 +4647,10 @@
 .drive-product-actions{margin-left:auto;flex-shrink:0}
 .drive-upload-one{white-space:nowrap;padding:6px 10px!important}
 .drive-file-area{padding:0 9px 9px}
+.drive-upload-actions{display:flex;gap:5px;align-items:center;margin-left:auto;flex-shrink:0}
+.drive-search-panel{margin:10px 0 12px;padding:11px;border:1px solid #3b2c70;border-radius:12px;background:linear-gradient(120deg,rgba(20,30,68,.9),rgba(30,18,62,.9))}
+.drive-search-row{display:flex;gap:7px;align-items:center}.drive-search-row input{min-width:0;flex:1;background:#100c22;border:1px solid #463779;border-radius:9px;padding:10px;color:#fff;font-size:12px}
+.drive-search-results{margin-top:9px}.drive-match{padding:9px;margin:7px 0;border:1px solid #34466b;border-radius:9px;background:#111a35}.drive-match-line{font-size:11px;line-height:1.5;color:#e8efff;overflow-wrap:anywhere}.drive-match-meta{font-size:10px;color:#9db2d9;margin-bottom:5px}.drive-match-links{display:flex;gap:10px;margin-top:6px}.drive-match-links a{font-size:11px;color:#75c9ff;font-weight:800;text-decoration:none}.drive-progress{height:5px;background:#302454;border-radius:9px;overflow:hidden;margin-top:7px}.drive-progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22d3c9,#7c5cff)}
 .drive-file-section{padding-top:6px;margin-top:6px}
 .drive-file-row{padding:6px 7px;margin:4px 0}
 @media(min-width:900px){.drive-wrap{max-width:1000px;margin:0 auto}.drive-product-list{display:flex;flex-direction:column;gap:5px}}
@@ -4877,7 +4662,7 @@
    only Google Picker API + Google Drive API. Never put an OAuth client secret here. */
 const ECON_DRIVE_CONFIG = {
   clientId: '91631971737-qi3r4pifdn31oajs6tm95714tand5lbh.apps.googleusercontent.com',
-  apiKey: 'AIzaSyAqLy3kQiQPd2ua56mSn-CBv3em29fsMaA',
+  apiKey: 'PASTE_YOUR_RESTRICTED_GOOGLE_API_KEY_HERE',
   scopes: 'https://www.googleapis.com/auth/drive.file'
 };
 let econDriveTokenClient = null;
@@ -4903,6 +4688,7 @@ function renderDriveManager(container){
         <button class="drive-btn" id="driveRefreshBtn">Refresh</button>
       </div>
       <div class="drive-status" id="driveStatus">Connect Google Drive, then select an existing parent folder in your Drive.</div>
+      <div class="drive-search-panel"><div class="drive-search-row"><input id="driveSerialSearch" type="search" placeholder="Search Serial Number / SI No"><button class="drive-btn primary" id="driveSerialSearchBtn">Search</button></div><div class="drive-small" style="margin-top:6px">Searches PDF / Excel reports, including scanned PDFs (OCR), and shows matching serial details with downloadable source files.</div><div class="drive-progress" id="driveSearchProgress" hidden><i id="driveSearchProgressBar"></i></div><div class="drive-search-results" id="driveSearchResults"></div></div>
       <div class="drive-create">
         <input id="driveProductName" type="text" maxlength="100" placeholder="Enter Product Number (e.g. A879-064-3214-00)">
         <button class="drive-btn primary" id="driveCreateProductBtn">+ Create Folder</button>
@@ -4916,6 +4702,8 @@ function renderDriveManager(container){
   document.getElementById('driveChooseRootBtn').onclick=()=>openEconomDrivePicker();
   document.getElementById('driveRefreshBtn').onclick=()=>loadEconomProductFolders();
   document.getElementById('driveCreateProductBtn').onclick=()=>createEconomProductFolder();
+  document.getElementById('driveSerialSearchBtn').onclick=()=>searchEconomSerialReports();
+  document.getElementById('driveSerialSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchEconomSerialReports();});
   if(econDriveAccessToken && rootId) loadEconomProductFolders();
 }
 function driveStatus(message,isError=false){
@@ -5015,10 +4803,10 @@ async function loadEconomProductFolders(){
   if(!econDriveAccessToken){driveStatus('Connect Google Drive first.');return;}
   try{
     driveStatus('Loading product folders…');
-    const q=encodeURIComponent(`'${rootId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-    const data=await driveApi(`files?q=${q}&fields=files(id,name,mimeType,webViewLink)&pageSize=100&orderBy=name`);
-    renderEconomProductFolders(data.files||[]);
-    driveStatus(`${(data.files||[]).length} product folder(s) found.`);
+    const data=await listAllDriveChildren(rootId);
+    const folders=data.filter(f=>f.mimeType==='application/vnd.google-apps.folder').sort((a,b)=>a.name.localeCompare(b.name));
+    renderEconomProductFolders(folders);
+    driveStatus(`${folders.length} product folder(s) found.`);
   }catch(e){console.error(e);driveStatus(e.message,true);}
 }
 function renderEconomProductFolders(folders){
@@ -5028,9 +4816,11 @@ function renderEconomProductFolders(folders){
     <section class="drive-product" data-drive-product="${escapeDriveHtml(f.id)}">
       <div class="drive-product-head">
         <div class="drive-product-name" role="button" tabindex="0" data-drive-open="${escapeDriveHtml(f.id)}" title="Click to view all uploaded files">${escapeDriveHtml(f.name)}</div>
-        <div class="drive-product-actions">
-          <button class="drive-btn primary drive-upload-one" data-drive-upload-product="${escapeDriveHtml(f.id)}">＋ Upload File</button>
-          <input class="drive-file-input" data-drive-product-input="${escapeDriveHtml(f.id)}" type="file" accept=".xlsx,.xls,.xlsm,.csv,.pdf">
+        <div class="drive-upload-actions">
+          <button class="drive-btn primary drive-upload-one" data-drive-upload-product="${escapeDriveHtml(f.id)}">＋ Upload File(s)</button>
+          <button class="drive-btn drive-upload-one" data-drive-upload-folder="${escapeDriveHtml(f.id)}">📁 Upload Folder</button>
+          <input class="drive-file-input" data-drive-product-input="${escapeDriveHtml(f.id)}" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv,.pdf">
+          <input class="drive-file-input" data-drive-folder-input="${escapeDriveHtml(f.id)}" type="file" multiple webkitdirectory directory accept=".xlsx,.xls,.xlsm,.csv,.pdf">
         </div>
       </div>
       <div class="drive-file-area" id="driveFiles_${escapeDriveHtml(f.id)}" hidden><div class="drive-empty">Click the product number to view files.</div></div>
@@ -5043,7 +4833,13 @@ function renderEconomProductFolders(folders){
     const id=btn.dataset.driveUploadProduct;
     const input=list.querySelector(`[data-drive-product-input="${CSS.escape(id)}"]`);
     btn.onclick=()=>input.click();
-    input.onchange=e=>{const file=e.target.files?.[0];if(file)uploadEconomDriveFile(id,file);e.target.value='';};
+    input.onchange=async e=>{const files=Array.from(e.target.files||[]);if(files.length)await uploadEconomDriveFiles(id,files);e.target.value='';};
+  });
+  list.querySelectorAll('[data-drive-upload-folder]').forEach(btn=>{
+    const id=btn.dataset.driveUploadFolder;
+    const input=list.querySelector(`[data-drive-folder-input="${CSS.escape(id)}"]`);
+    btn.onclick=()=>input.click();
+    input.onchange=async e=>{const files=Array.from(e.target.files||[]);if(files.length)await uploadEconomDriveFiles(id,files);e.target.value='';};
   });
 }
 async function toggleEconomProductFolder(folderId){
@@ -5093,15 +4889,15 @@ async function openEconomProductFolder(folderId){
   try{
     const excelFolderId=await ensureEconomSubfolder(folderId,'Excel Reports');
     const pdfFolderId=await ensureEconomSubfolder(folderId,'PDF Reports');
-    const [excelData,pdfData,legacyData]=await Promise.all([
-      driveApi(`files?q=${encodeURIComponent(`'${excelFolderId}' in parents and trashed=false`)}&fields=files(id,name,mimeType,size,modifiedTime,webViewLink)&pageSize=100&orderBy=modifiedTime desc`),
-      driveApi(`files?q=${encodeURIComponent(`'${pdfFolderId}' in parents and trashed=false`)}&fields=files(id,name,mimeType,size,modifiedTime,webViewLink)&pageSize=100&orderBy=modifiedTime desc`),
-      driveApi(`files?q=${encodeURIComponent(`'${folderId}' in parents and mimeType!='application/vnd.google-apps.folder' and trashed=false`)}&fields=files(id,name,mimeType,size,modifiedTime,webViewLink)&pageSize=100&orderBy=modifiedTime desc`)
+    const [excels,pdfs,legacy]=await Promise.all([
+      listAllDriveChildren(excelFolderId),
+      listAllDriveChildren(pdfFolderId),
+      listAllDriveChildren(folderId)
     ]);
-    const excels=excelData.files||[],pdfs=pdfData.files||[],legacy=legacyData.files||[];
-    const oldExcel=legacy.filter(f=>/\.(xlsx?|xlsm|csv)$/i.test(f.name));
-    const oldPdf=legacy.filter(f=>/\.pdf$/i.test(f.name));
-    const oldOther=legacy.filter(f=>!oldExcel.includes(f)&&!oldPdf.includes(f));
+    const legacyFiles=legacy.filter(f=>f.mimeType!=='application/vnd.google-apps.folder');
+    const oldExcel=legacyFiles.filter(f=>/\.(xlsx?|xlsm|csv)$/i.test(f.name));
+    const oldPdf=legacyFiles.filter(f=>/\.pdf$/i.test(f.name));
+    const oldOther=legacyFiles.filter(f=>!oldExcel.includes(f)&&!oldPdf.includes(f));
     area.innerHTML=`
       <div class="drive-file-section"><div class="drive-file-title">📊 Excel Reports</div>${driveFileRows([...excels,...oldExcel])}</div>
       <div class="drive-file-section"><div class="drive-file-title">📄 PDF Reports</div>${driveFileRows([...pdfs,...oldPdf])}</div>
@@ -5129,7 +4925,7 @@ function driveFileSection(title,files){
     </div>`).join(''):'<div class="drive-empty">No files uploaded.</div>'
   }</div>`;
 }
-async function uploadEconomDriveFile(folderId,file){
+async function uploadEconomDriveFile(folderId,file,refresh=true){
   if(!file)return;
   const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);
   const isExcel=/\.(xlsx?|xlsm|csv)$/i.test(file.name);
@@ -5150,8 +4946,17 @@ async function uploadEconomDriveFile(folderId,file){
     });
     if(!response.ok){const err=await response.json().catch(()=>({}));throw new Error(err.error?.message||'Upload failed');}
     driveStatus('Uploaded: '+file.name);
-    await openEconomProductFolder(folderId);
-  }catch(e){console.error(e);driveStatus(e.message,true);}
+    if(refresh) await openEconomProductFolder(folderId);
+    return true;
+  }catch(e){console.error(e);driveStatus(e.message,true);return false;}
+}
+async function uploadEconomDriveFiles(folderId,files){
+  const allowed=files.filter(f=>/\.(pdf|xlsx?|xlsm|csv)$/i.test(f.name));
+  if(!allowed.length){driveStatus('Selected folder has no PDF or Excel/CSV files.',true);return;}
+  const skipped=files.length-allowed.length;let done=0,failed=0;
+  for(const file of allowed){driveStatus(`Uploading ${done+failed+1}/${allowed.length}: ${file.webkitRelativePath||file.name}`);const ok=await uploadEconomDriveFile(folderId,file,false);if(ok)done++;else failed++;}
+  await openEconomProductFolder(folderId);
+  driveStatus(`Folder upload complete: ${done} uploaded, ${failed} failed${skipped?`, ${skipped} unsupported file(s) skipped`:''}.`,failed>0);
 }
 async function deleteEconomDriveFile(fileId,folderId){
   if(!confirm('Delete this report from Google Drive?'))return;
@@ -5162,6 +4967,123 @@ async function deleteEconomProductFolder(folderId){
   if(!confirm('Delete this product folder and all files inside it from Google Drive? This cannot be undone.'))return;
   try{await driveApi('files/'+encodeURIComponent(folderId),{method:'DELETE'});driveStatus('Product folder deleted.');await loadEconomProductFolders();}
   catch(e){driveStatus(e.message,true);}
+}
+async function listAllDriveChildren(parentId){
+  let files=[],pageToken='';do{const q=encodeURIComponent(`'${parentId}' in parents and trashed=false`);const token=pageToken?`&pageToken=${encodeURIComponent(pageToken)}`:'';const d=await driveApi(`files?q=${q}&fields=nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink)&pageSize=100${token}`);files.push(...(d.files||[]));pageToken=d.nextPageToken||'';}while(pageToken);return files;
+}
+function normalizeSerialText(v){return String(v??'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
+function serialFieldDetails(raw,serial){
+  const text=String(raw||'').replace(/\s+/g,' ').trim();
+  const labels={
+    'Unit':['Unit','Unit No','Unit Number','Board No','Board Number'],
+    'SI No':['SI No','SI Number','Serial No','Serial Number','S No','S/N'],
+    'Pass Date':['Pass Date','Test Date','Date','Testing Date'],
+    'Tested By':['Tested By','Operator','Test Engineer','Engineer','User']
+  };
+  const found=[];
+  for(const [out,names] of Object.entries(labels)){
+    let value='';
+    for(const label of names){
+      const re=new RegExp('(?:^|[|,;\\s])'+label.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&')+'\\s*[:=\\-]?\\s*([^|,;]{1,60})','i');
+      const m=text.match(re);if(m){value=m[1].trim().replace(/^(?:[:=\\-]\\s*)/,'');break;}
+    }
+    if(value)found.push(`${out}: ${value}`);
+  }
+  if(!found.some(x=>x.toUpperCase().includes('SI NO')) && serial)found.push(`SI No: ${serial}`);
+  return found.length?found.join('  |  '):text.slice(0,420);
+}
+async function extractSerialFromExcel(blob,serial){
+  if(!window.XLSX)throw new Error('Excel/CSV reader library is unavailable.');
+  const wb=XLSX.read(await blob.arrayBuffer(),{type:'array',cellText:true,cellDates:true});const matches=[];
+  for(const sheetName of wb.SheetNames){
+    const ws=wb.Sheets[sheetName],rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
+    const header=rows.find((r,i)=>i<8&&r.some(v=>/serial|si\s*no|unit|pass\s*date|tested\s*by/i.test(String(v))))||[];
+    rows.forEach((row,rowNo)=>{
+      const vals=row.map(v=>String(v??'').trim());
+      if(vals.some(v=>normalizeSerialText(v).includes(serial))){
+        const details=[];
+        header.forEach((h,i)=>{const val=vals[i];if(String(h||'').trim()&&val)details.push(`${String(h).trim()}: ${val}`);});
+        const line=details.length?details.join('  |  '):vals.filter(Boolean).join('  |  ');
+        matches.push({sheet:sheetName,row:rowNo+1,line:line.slice(0,1600),details:serialFieldDetails(line,serial)});
+      }
+    });
+  }
+  return matches;
+}
+async function extractSerialFromPdf(blob,serial,ocrWorker){
+  if(!window.pdfjsLib)throw new Error('PDF reader library is unavailable.');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf=await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;const matches=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const page=await pdf.getPage(p),c=await page.getTextContent(),map=new Map();
+    for(const it of c.items){if(!it.str?.trim())continue;const y=Math.round(it.transform?.[5]||0);if(!map.has(y))map.set(y,[]);map.get(y).push({x:it.transform?.[4]||0,t:it.str});}
+    const lines=[...map.entries()].map(([y,a])=>({y,line:a.sort((x,z)=>x.x-z.x).map(x=>x.t).join(' ').replace(/\s+/g,' ').trim()})).sort((a,b)=>b.y-a.y);
+    let pageHits=[];
+    for(let i=0;i<lines.length;i++)if(normalizeSerialText(lines[i].line).includes(serial)){
+      const context=lines.slice(Math.max(0,i-2),Math.min(lines.length,i+3)).map(x=>x.line).join(' | ').slice(0,1600);
+      pageHits.push({page:p,line:context,details:serialFieldDetails(context,serial),method:'Text'});
+    }
+    // Scanned/image-only PDFs have no selectable text. OCR is used as a fallback on pages without a text-layer match.
+    if(!pageHits.length && ocrWorker){
+      try{
+        const viewport=page.getViewport({scale:1.65}),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+        await page.render({canvasContext:ctx,viewport}).promise;
+        const result=await ocrWorker.recognize(canvas),ocrText=result.data?.text||'';
+        const ocrLines=ocrText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+        for(let i=0;i<ocrLines.length;i++)if(normalizeSerialText(ocrLines[i]).includes(serial)){
+          const context=ocrLines.slice(Math.max(0,i-2),Math.min(ocrLines.length,i+3)).join(' | ').slice(0,1600);
+          pageHits.push({page:p,line:context,details:serialFieldDetails(context,serial),method:'OCR'});
+        }
+        canvas.width=canvas.height=1;
+      }catch(ocrError){console.warn('OCR failed on PDF page',p,ocrError);}
+    }
+    matches.push(...pageHits);
+  }
+  return matches;
+}
+async function searchEconomSerialReports(){
+  const input=document.getElementById('driveSerialSearch'),serial=normalizeSerialText(input.value),out=document.getElementById('driveSearchResults'),progress=document.getElementById('driveSearchProgress'),bar=document.getElementById('driveSearchProgressBar');
+  if(!serial){out.innerHTML='<div class="drive-empty">Enter a serial number / SI No.</div>';return;}
+  if(!econDriveAccessToken){driveStatus('Connect Google Drive first.',true);return;}
+  progress.hidden=false;bar.style.width='0%';out.innerHTML='<div class="drive-empty">Searching Excel and PDF reports. Scanned PDFs will also be checked with OCR…</div>';
+  let ocrWorker=null;
+  try{
+    const root=localStorage.getItem(ECON_DRIVE_ROOT_KEY);if(!root)throw Error('Select the Drive parent folder first.');
+    const products=(await listAllDriveChildren(root)).filter(x=>x.mimeType==='application/vnd.google-apps.folder'),files=[];
+    for(const product of products){
+      const children=await listAllDriveChildren(product.id);
+      for(const sub of children.filter(x=>x.mimeType==='application/vnd.google-apps.folder'&&/^(PDF|Excel) Reports$/i.test(x.name))){
+        for(const f of await listAllDriveChildren(sub.id))if(/\.(pdf|xlsx?|xlsm|csv)$/i.test(f.name))files.push({...f,productName:product.name});
+      }
+      for(const f of children)if(f.mimeType!=='application/vnd.google-apps.folder'&&/\.(pdf|xlsx?|xlsm|csv)$/i.test(f.name))files.push({...f,productName:product.name});
+    }
+    // Remove duplicate file IDs if a legacy report is also referenced through another folder.
+    const uniqueFiles=[...new Map(files.map(f=>[f.id,f])).values()];
+    const hits=[];let i=0;
+    for(const f of uniqueFiles){
+      try{
+        driveStatus(`Searching ${i+1}/${uniqueFiles.length}: ${f.name}`);
+        const r=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`,{headers:{Authorization:'Bearer '+econDriveAccessToken}});
+        if(!r.ok)throw Error(`Download failed (${r.status})`);
+        const blob=await r.blob();let m=[];
+        if(/\.pdf$/i.test(f.name)){
+          // Create one reusable OCR worker only when needed; text-based PDFs are checked first.
+          try{m=await extractSerialFromPdf(blob,serial,null);}catch(e){console.warn('PDF text extraction failed; OCR fallback will be attempted.',e);}
+          if(!m.length && window.Tesseract){
+            if(!ocrWorker)ocrWorker=await Tesseract.createWorker('eng');
+            m=await extractSerialFromPdf(blob,serial,ocrWorker);
+          }
+        }else m=await extractSerialFromExcel(blob,serial);
+        if(m.length)hits.push({file:f,matches:m});
+      }catch(e){console.warn('Could not search',f.name,e);}
+      i++;bar.style.width=(uniqueFiles.length?Math.round(i/uniqueFiles.length*100):100)+'%';
+    }
+    if(!hits.length)out.innerHTML=`<div class="drive-empty">${escapeDriveHtml(input.value)} not found in ${uniqueFiles.length} report(s). Check that the serial number is correct and that the Google account can access the selected folders.</div>`;
+    else out.innerHTML=`<div class="drive-small">Found in ${hits.length} file(s) • ${hits.reduce((n,h)=>n+h.matches.length,0)} match(es)</div>`+hits.map(h=>`<div class="drive-match"><div class="drive-match-meta">${escapeDriveHtml(h.file.productName)} • ${/\.pdf$/i.test(h.file.name)?'PDF':'Excel'}</div><b style="font-size:11px">${escapeDriveHtml(h.file.name)}</b>${h.matches.map(m=>`<div class="drive-match-line"><b>${escapeDriveHtml(m.details||serialFieldDetails(m.line,serial))}</b><div>${escapeDriveHtml(m.line)}</div><span class="drive-small">${m.page?`Page ${m.page}${m.method==='OCR'?' • OCR':''}`:`${escapeDriveHtml(m.sheet)} • Row ${m.row}`}</span></div>`).join('')}<div class="drive-match-links"><a target="_blank" rel="noopener" href="https://drive.google.com/file/d/${encodeURIComponent(h.file.id)}/view">Open report</a><a target="_blank" rel="noopener" href="https://drive.google.com/uc?export=download&id=${encodeURIComponent(h.file.id)}">Download matching report</a></div></div>`).join('');
+    driveStatus(`Search complete: ${hits.length} matching report file(s) out of ${uniqueFiles.length}.`);
+  }catch(e){out.innerHTML=`<div class="drive-empty">${escapeDriveHtml(e.message)}</div>`;driveStatus(e.message,true);}
+  finally{progress.hidden=true;if(ocrWorker){try{await ocrWorker.terminate();}catch(e){}}}
 }
 function escapeDriveHtml(value){
   return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
