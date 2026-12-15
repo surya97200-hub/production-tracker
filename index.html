@@ -4662,7 +4662,7 @@
    only Google Picker API + Google Drive API. Never put an OAuth client secret here. */
 const ECON_DRIVE_CONFIG = {
   clientId: '91631971737-qi3r4pifdn31oajs6tm95714tand5lbh.apps.googleusercontent.com',
-  apiKey: 'AIzaSyAqLy3kQiQPd2ua56mSn-CBv3em29fsMaA',
+  apiKey: 'PASTE_YOUR_RESTRICTED_GOOGLE_API_KEY_HERE',
   scopes: 'https://www.googleapis.com/auth/drive.file'
 };
 let econDriveTokenClient = null;
@@ -5080,11 +5080,38 @@ async function searchEconomSerialReports(){
       i++;bar.style.width=(uniqueFiles.length?Math.round(i/uniqueFiles.length*100):100)+'%';
     }
     if(!hits.length)out.innerHTML=`<div class="drive-empty">${escapeDriveHtml(input.value)} not found in ${uniqueFiles.length} report(s). Check that the serial number is correct and that the Google account can access the selected folders.</div>`;
-    else out.innerHTML=`<div class="drive-small">Found in ${hits.length} file(s) • ${hits.reduce((n,h)=>n+h.matches.length,0)} match(es)</div>`+hits.map(h=>`<div class="drive-match"><div class="drive-match-meta">${escapeDriveHtml(h.file.productName)} • ${/\.pdf$/i.test(h.file.name)?'PDF':'Excel'}</div><b style="font-size:11px">${escapeDriveHtml(h.file.name)}</b>${h.matches.map(m=>`<div class="drive-match-line"><b>${escapeDriveHtml(m.details||serialFieldDetails(m.line,serial))}</b><div>${escapeDriveHtml(m.line)}</div><span class="drive-small">${m.page?`Page ${m.page}${m.method==='OCR'?' • OCR':''}`:`${escapeDriveHtml(m.sheet)} • Row ${m.row}`}</span></div>`).join('')}<div class="drive-match-links"><a target="_blank" rel="noopener" href="https://drive.google.com/file/d/${encodeURIComponent(h.file.id)}/view">Open report</a><a target="_blank" rel="noopener" href="https://drive.google.com/uc?export=download&id=${encodeURIComponent(h.file.id)}">Download matching report</a></div></div>`).join('');
+    else out.innerHTML=`<div class="drive-small">Found in ${hits.length} file(s) • ${hits.reduce((n,h)=>n+h.matches.length,0)} match(es)</div>`+hits.map(h=>`<div class="drive-match"><div class="drive-match-meta">${escapeDriveHtml(h.file.productName)} • ${/\.pdf$/i.test(h.file.name)?'PDF':'Excel'}</div><b style="font-size:11px">${escapeDriveHtml(h.file.name)}</b>${h.matches.map(m=>`<div class="drive-match-line"><b>${escapeDriveHtml(m.details||serialFieldDetails(m.line,serial))}</b><div>${escapeDriveHtml(m.line)}</div><span class="drive-small">${m.page?`Page ${m.page}${m.method==='OCR'?' • OCR':''}`:`${escapeDriveHtml(m.sheet)} • Row ${m.row}`}</span></div>`).join('')}<div class="drive-match-links"><a target="_blank" rel="noopener" href="https://drive.google.com/file/d/${encodeURIComponent(h.file.id)}/view">Open report</a><button type="button" class="drive-btn primary" data-drive-download-id="${escapeDriveHtml(h.file.id)}" data-drive-download-name="${escapeDriveHtml(h.file.name)}">Download matching report</button></div></div>`).join('');
+    out.querySelectorAll('[data-drive-download-id]').forEach(btn=>btn.addEventListener('click',()=>downloadEconomDriveFile(btn.dataset.driveDownloadId,btn.dataset.driveDownloadName,btn)));
     driveStatus(`Search complete: ${hits.length} matching report file(s) out of ${uniqueFiles.length}.`);
   }catch(e){out.innerHTML=`<div class="drive-empty">${escapeDriveHtml(e.message)}</div>`;driveStatus(e.message,true);}
   finally{progress.hidden=true;if(ocrWorker){try{await ocrWorker.terminate();}catch(e){}}}
 }
+
+async function downloadEconomDriveFile(fileId,fileName,button){
+  if(!econDriveAccessToken){driveStatus('Connect Google Drive first.',true);return;}
+  const originalText=button?.textContent;
+  try{
+    if(button){button.disabled=true;button.textContent='Downloading…';}
+    const response=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,{
+      method:'GET',headers:{Authorization:'Bearer '+econDriveAccessToken}
+    });
+    if(!response.ok){
+      let detail='';try{const data=await response.json();detail=data.error?.message||'';}catch(e){}
+      throw new Error(`Google Drive download failed (${response.status})${detail?': '+detail:''}`);
+    }
+    const blob=await response.blob();
+    if(!blob.size)throw new Error('The downloaded file is empty. Please check Drive access.');
+    const objectUrl=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=objectUrl;a.download=fileName||'Drive_Report';document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+    driveStatus('Downloaded: '+(fileName||'report'));
+  }catch(error){
+    console.error('Authenticated Drive download failed:',error);
+    driveStatus(error.message||'Unable to download this report.',true);
+    alert(error.message||'Unable to download this report. Reconnect Google Drive and try again.');
+  }finally{if(button){button.disabled=false;button.textContent=originalText||'Download matching report';}}
+}
+
 function escapeDriveHtml(value){
   return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
