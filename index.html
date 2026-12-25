@@ -959,8 +959,6 @@
 @media(max-width:1050px){.sr-tools{grid-template-columns:1fr 1fr 1fr}.sr-tools #srSearchSubmit,.sr-tools #srClear{justify-self:stretch}}
 @media(max-width:700px){.sr-wrap{padding:12px 9px}.sr-tools{grid-template-columns:1fr 1fr}.sr-fields{grid-template-columns:1fr}.sr-fields>div[style*="grid-column"]{grid-column:span 1!important}.sr-title{font-size:19px}}
 </style>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="https://apis.google.com/js/api.js" async defer></script>
 </head>
 <body>
 <style>
@@ -1077,7 +1075,7 @@
         <span class="side-nav-icon">⇄</span><span>Shift Output</span>
       </button>
       <button class="side-nav-btn" data-side-nav="drivemanager">
-        <span class="side-nav-icon">☁</span><span>Drive Reports</span>
+        <span class="side-nav-icon">☁</span><span>Test report</span>
       </button>
       <div class="sidebar-spacer"></div>
       <div class="mini-calc" id="miniCalc" aria-label="Basic calculator">
@@ -1778,6 +1776,38 @@
   let syncedRev = 0;         // revision of the server copy this device last saw
   let lastCount = 0;         // product count at last sync/save
   let saveQueue = Promise.resolve();
+  let syncBase = null; // last data seen on the server
+  const syncClone = v => v===undefined ? v : JSON.parse(JSON.stringify(v));
+  const syncKey = v => JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,n)=>(o[n]=x[n],o),{}):x);
+  // Applies server changes onto local (in place) without losing unsaved local changes
+  function syncMerge(base, local, server){
+    if(syncKey(local)===syncKey(base)){
+      if(!(local&&server&&typeof local==='object'&&typeof server==='object')) return syncClone(server);
+    }
+    if(syncKey(server)===syncKey(base)) return local;
+    if(Array.isArray(local)&&Array.isArray(server)){
+      if(![...local,...server].every(x=>x&&x.id!==undefined)) return syncKey(local)===syncKey(base)?syncClone(server):local;
+      const map=a=>new Map((a||[]).map(x=>[x.id,x]));
+      const b=map(base), l=map(local), r=map(server), out=[];
+      const localOrder = syncKey((local).map(x=>x.id))!==syncKey((base||[]).map(x=>x.id));
+      const ids=[...new Set((localOrder?[...local,...server]:[...server,...local]).map(x=>x.id))];
+      for(const id of ids){
+        const L=l.get(id), R=r.get(id), B=b.get(id);
+        if(L&&R) out.push(syncMerge(B,L,R));
+        else if(L){ if(!B || syncKey(L)!==syncKey(B)) out.push(L); }
+        else if(!B) out.push(syncClone(R));
+      }
+      local.splice(0,local.length,...out); return local;
+    }
+    if(local&&server&&typeof local==='object'&&typeof server==='object'){
+      for(const k of new Set([...Object.keys(local),...Object.keys(server)])){
+        const v=syncMerge(base?.[k],local[k],server[k]);
+        if(v===undefined) delete local[k]; else local[k]=v;
+      }
+      return local;
+    }
+    return local;
+  }
   function subscribeState(){
     stateDocRef.onSnapshot(async (docSnap)=>{
       if(docSnap.exists){
@@ -1785,7 +1815,8 @@
         if(!Array.isArray(incoming.products)) incoming.products = [];
         if(!Array.isArray(incoming.supplyReports)) incoming.supplyReports = [];
         srApplyPending(incoming);
-        state = incoming;
+        state = (state && syncBase) ? syncMerge(syncBase, state, incoming) : syncClone(incoming);
+        syncBase = syncClone(incoming);
         stateLoaded = true;
         syncedRev = Number(incoming._rev||0);
         lastCount = incoming.products.length;
@@ -1827,7 +1858,7 @@
       if(snap.exists){
         const d = snap.data() || {}; if(!Array.isArray(d.products)) d.products=[]; if(!Array.isArray(d.supplyReports)) d.supplyReports=[];
         srApplyPending(d);
-        state = d; syncedRev = Number(d._rev||0); lastCount = d.products.length;
+        state = d; syncBase = syncClone(d); syncedRev = Number(d._rev||0); lastCount = d.products.length;
       }
       render();
     }catch(e){ console.error(e); }
@@ -1845,24 +1876,22 @@
     }
     // 3) version check: refuse to overwrite newer data saved by someone else
     try{
-      let newRev = 0;
+      let merged=null, sent=null;
       await db.runTransaction(async (tx)=>{
         const snap = await tx.get(stateDocRef);
-        const serverRev = snap.exists ? Number((snap.data()||{})._rev||0) : 0;
-        if(snap.exists && serverRev !== syncedRev){
-          const err = new Error('conflict'); err.code='rev-conflict'; throw err;
-        }
-        newRev = serverRev + 1;
-        state._rev = newRev;
-        tx.set(stateDocRef, state);
+        const server = snap.exists ? (snap.data()||{}) : {};
+        sent = syncClone(state);
+        merged = syncMerge(syncBase||{}, syncClone(state), server);
+        merged._rev = Number(server._rev||0) + 1;
+        tx.set(stateDocRef, merged);
       });
-      syncedRev = newRev; lastCount = n; syncStatus='on';
+      state = syncMerge(sent, state, merged);
+      if(!syncBase || merged._rev >= Number(syncBase._rev||0)){ syncBase = syncClone(merged); syncedRev = merged._rev; }
+      lastCount = (state.products||[]).length; syncStatus='on';
+      render();
       return true;
     }catch(e){
-      if(e && e.code==='rev-conflict'){
-        showToast('Someone else updated the data. Latest data loaded — please redo your last change.');
-        await reloadFromServer();
-      } else {
+      {
         console.error('Save failed', e);
         showToast('Save failed — check connection');
       }
@@ -3847,7 +3876,7 @@
 
     if(n.view==='drivemanager'){
       setSideActive('drivemanager');
-      appbar.innerHTML = `<div class="appbar-row"><button class="side-toggle" id="sideToggleBtn" title="Menu">☰</button><button class="back-btn" id="driveBackBtn" title="Back">${icon('back')}</button><div class="appbar-title root">Google Drive Reports</div><button class="icon-btn" id="logoutBtn" title="Logout">${icon('logout')}</button></div>`;
+      appbar.innerHTML = `<div class="appbar-row"><button class="side-toggle" id="sideToggleBtn" title="Menu">☰</button><button class="back-btn" id="driveBackBtn" title="Back">${icon('back')}</button><div class="appbar-title root">Test report</div><button class="icon-btn" id="logoutBtn" title="Logout">${icon('logout')}</button></div>`;
       searchWrap.classList.remove('open');
       renderDriveManager(scroll);
       fab.style.display='none';
@@ -4657,476 +4686,247 @@
 </style>
 
 <script>
-/* ECON WIP Tracker - Google Drive Product Report Manager
-   API key is a browser key: restrict it to this site's HTTP referrer and
-   only Google Picker API + Google Drive API. Never put an OAuth client secret here. */
-const ECON_DRIVE_CONFIG = {
-  clientId: '91631971737-qi3r4pifdn31oajs6tm95714tand5lbh.apps.googleusercontent.com',
-  apiKey: 'AIzaSyAqLy3kQiQPd2ua56mSn-CBv3em29fsMaA',
-  scopes: 'https://www.googleapis.com/auth/drive'
-};
-let econDriveTokenClient = null;
-let econDriveAccessToken = null;
-let econDrivePickerReady = false;
-let econDriveApiReady = false;
-let econDriveSelectedProduct = null;
-let econDrivePendingType = null;
-const ECON_DRIVE_ROOT_KEY = 'econWipDriveRootFolderId_v1';
-
-function renderDriveManager(container){
-  container.className='dashboard-scroll';
-  container.innerHTML=`
-    <div class="drive-wrap">
-      <div class="drive-hero">
-        <h2>☁ Product Report Storage</h2>
-        <p>Create product folders manually from this page. Each product gets separate Excel Reports and PDF Reports sections. Files are stored in your Google Drive.</p>
-      </div>
-      <div class="drive-root-line" id="driveRootLine">Google Drive parent folder: Not selected</div>
-      <div class="drive-toolbar">
-        <button class="drive-btn primary" id="driveConnectBtn" title="Connect Google Drive">Connect</button>
-        <button class="drive-btn" id="driveDisconnectBtn" title="Disconnect Google Drive">Disconnect</button>
-        <button class="drive-btn" id="driveChooseRootBtn" title="Choose parent folder">Folder</button>
-        <button class="drive-btn" id="driveRefreshBtn">Refresh</button>
-      </div>
-      <div class="drive-status" id="driveStatus">Connect Google Drive, then select an existing parent folder in your Drive.</div>
-      <div class="drive-search-panel"><div class="drive-search-row"><input id="driveSerialSearch" type="search" placeholder="Search Serial Number / SI No"><button class="drive-btn primary" id="driveSerialSearchBtn">Search</button></div><div class="drive-small" style="margin-top:6px">Searches PDF / Excel reports, including scanned PDFs (OCR), and shows matching serial details with downloadable source files.</div><div class="drive-progress" id="driveSearchProgress" hidden><i id="driveSearchProgressBar"></i></div><div class="drive-search-results" id="driveSearchResults"></div></div>
-      <div class="drive-create">
-        <input id="driveProductName" type="text" maxlength="100" placeholder="Enter Product Number (e.g. A879-064-3214-00)">
-        <button class="drive-btn primary" id="driveCreateProductBtn">+ Create Folder</button>
-      </div>
-      <div class="drive-small">No product folders are created automatically. Use “Create Folder” whenever you need a new product.</div>
-      <div class="drive-product-list" id="driveProductList"><div class="drive-empty">Connect Drive and select a parent folder to view product folders.</div></div>
-    </div>`;
-  const rootId=localStorage.getItem(ECON_DRIVE_ROOT_KEY);
-  updateDriveRootLabel(rootId);
-  document.getElementById('driveConnectBtn').onclick=()=>connectEconomDrive();
-  document.getElementById('driveDisconnectBtn').onclick=()=>disconnectEconomDrive();
-  updateDriveConnectionButtons();
-  document.getElementById('driveChooseRootBtn').onclick=()=>openEconomDrivePicker();
-  document.getElementById('driveRefreshBtn').onclick=()=>loadEconomProductFolders();
-  document.getElementById('driveCreateProductBtn').onclick=()=>createEconomProductFolder();
-  document.getElementById('driveSerialSearchBtn').onclick=()=>searchEconomSerialReports();
-  document.getElementById('driveSerialSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchEconomSerialReports();});
-  if(econDriveAccessToken && rootId) loadEconomProductFolders();
+/* ECON WIP Tracker - Test report (Supabase Storage). Passcode is kept only for this browser tab. */
+const TR_DEFAULT_URL=''; // https://PROJECT.supabase.co/functions/v1/FUNCTION-NAME
+const TR_TOTAL=1024*1024*1024; // Free plan 1 GB
+const trUrl=()=>TR_DEFAULT_URL||localStorage.getItem('econTrUrl')||'';
+const trPass=()=>sessionStorage.getItem('econTrPass')||'';
+let trTree=null,trCwd='',trIndexing=false,trLeft=0;
+const trText=new Map();
+const trEl=id=>document.getElementById(id);
+const trEsc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const trNorm=v=>String(v??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const trSize=n=>n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
+const trJoin=n=>trCwd?trCwd+'/'+n:n;
+function trStatus(m,err){const el=trEl('driveStatus');if(el){el.textContent=m;el.style.color=err?'#ff8a8a':'';}}
+async function trApi(action,data={}){
+  if(!trUrl()||!trPass())throw new Error('Enter Function URL and passcode.');
+  const r=await fetch(trUrl(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,action,pass:trPass()})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.error)throw new Error(j.error||j.message||'Server error '+r.status);
+  return j;
 }
-function updateDriveConnectionButtons(){
-  const c=document.getElementById('driveConnectBtn'),d=document.getElementById('driveDisconnectBtn');
-  if(c){c.classList.toggle('connected',!!econDriveAccessToken);c.textContent=econDriveAccessToken?'Connected':'Connect';}
-  if(d){d.classList.toggle('disconnected',!!econDriveAccessToken);d.disabled=!econDriveAccessToken;}
-}
-function disconnectEconomDrive(){
-  try{if(econDriveAccessToken&&window.google?.accounts?.oauth2?.revoke)google.accounts.oauth2.revoke(econDriveAccessToken,()=>{});}catch(e){}
-  econDriveAccessToken=null;updateDriveConnectionButtons();driveStatus('Google Drive disconnected.');
-}
-function driveStatus(message,isError=false){
-  const el=document.getElementById('driveStatus');
-  if(el){el.textContent=message;el.style.color=isError?'#ff8095':'#a79fd6';}
-}
-function updateDriveRootLabel(id){
-  const el=document.getElementById('driveRootLine');
-  if(el) el.textContent=id?`Google Drive parent folder selected • ID: ${id}`:'Google Drive parent folder: Not selected';
-}
-function driveReadyConfig(){
-  if(!ECON_DRIVE_CONFIG.apiKey || ECON_DRIVE_CONFIG.apiKey.includes('PASTE_')){
-    driveStatus('Add your restricted Google API Key in ECON_DRIVE_CONFIG.apiKey before connecting.',true);
-    return false;
-  }
-  return true;
-}
-function waitForGoogleIdentity(){
-  return new Promise((resolve,reject)=>{
-    let tries=0;
-    const timer=setInterval(()=>{
-      tries++;
-      if(window.google?.accounts?.oauth2){clearInterval(timer);resolve();}
-      else if(tries>60){clearInterval(timer);reject(new Error('Google sign-in library did not load. Refresh the page.'));}
-    },150);
-  });
-}
-async function connectEconomDrive(){
-  if(!driveReadyConfig()) return;
-  try{
-    await waitForGoogleIdentity();
-    econDriveTokenClient=google.accounts.oauth2.initTokenClient({
-      client_id:ECON_DRIVE_CONFIG.clientId,
-      scope:ECON_DRIVE_CONFIG.scopes,
-      callback:async response=>{
-        if(response.error){driveStatus('Google authorization failed: '+response.error,true);return;}
-        econDriveAccessToken=response.access_token;
-        updateDriveConnectionButtons();
-        driveStatus('Google Drive connected successfully.');
-        await loadEconomProductFolders();
-      }
-    });
-    econDriveTokenClient.requestAccessToken({prompt:econDriveAccessToken?'':'consent'});
-  }catch(e){console.error(e);driveStatus(e.message||'Could not connect Google Drive.',true);}
-}
-async function ensureDriveApi(){
-  if(econDriveApiReady) return;
-  await new Promise((resolve,reject)=>{
-    if(!window.gapi){reject(new Error('Google API library did not load.'));return;}
-    gapi.load('client:picker',{callback:resolve,onerror:()=>reject(new Error('Google Picker library failed to load.'))});
-  });
-  await gapi.client.init({apiKey:ECON_DRIVE_CONFIG.apiKey,discoveryDocs:['https://www.googleapis.com/discovery/v1/apis/drive/v3/rest']});
-  econDriveApiReady=true;
-  econDrivePickerReady=true;
-}
-async function openEconomDrivePicker(){
-  if(!driveReadyConfig()) return;
-  if(!econDriveAccessToken){driveStatus('First click Connect Google Drive.',true);return;}
-  try{
-    await ensureDriveApi();
-    const view=new google.picker.DocsView(google.picker.ViewId.FOLDERS)
-      .setSelectFolderEnabled(true).setIncludeFolders(true).setMimeTypes('application/vnd.google-apps.folder');
-    const picker=new google.picker.PickerBuilder()
-      .setDeveloperKey(ECON_DRIVE_CONFIG.apiKey)
-      .setAppId('1065634177485')
-      .setOAuthToken(econDriveAccessToken)
-      .addView(view)
-      .setCallback(data=>{
-        if(data.action===google.picker.Action.PICKED){
-          const folder=data.docs?.[0];
-          if(folder?.id){
-            localStorage.setItem(ECON_DRIVE_ROOT_KEY,folder.id);
-            updateDriveRootLabel(folder.id);
-            driveStatus('Parent folder selected: '+(folder.name||'Google Drive folder'));
-            loadEconomProductFolders();
-          }
-        }
-      }).build();
-    picker.setVisible(true);
-  }catch(e){console.error(e);driveStatus(e.message||'Could not open Google Picker.',true);}
-}
-async function driveApi(path,options={}){
-  if(!econDriveAccessToken) throw new Error('Connect Google Drive first.');
-  const response=await fetch('https://www.googleapis.com/drive/v3/'+path,{
-    ...options,headers:{Authorization:'Bearer '+econDriveAccessToken,...(options.headers||{})}
-  });
-  if(!response.ok){
-    const err=await response.json().catch(()=>({}));
-    throw new Error(err.error?.message||`Google Drive error (${response.status})`);
-  }
-  if(response.status===204) return {};
-  return response.json();
-}
-async function loadEconomProductFolders(){
-  const rootId=localStorage.getItem(ECON_DRIVE_ROOT_KEY);
-  updateDriveRootLabel(rootId);
-  if(!rootId){driveStatus('Select an existing parent folder first.');return;}
-  if(!econDriveAccessToken){driveStatus('Connect Google Drive first.');return;}
-  try{
-    driveStatus('Loading product folders…');
-    const data=await listAllDriveChildren(rootId);
-    const folders=data.filter(f=>f.mimeType==='application/vnd.google-apps.folder').sort((a,b)=>a.name.localeCompare(b.name));
-    renderEconomProductFolders(folders);
-    driveStatus(`${folders.length} product folder(s) found.`);
-  }catch(e){console.error(e);driveStatus(e.message,true);}
-}
-function renderEconomProductFolders(folders){
-  const list=document.getElementById('driveProductList');if(!list)return;
-  if(!folders.length){list.innerHTML='<div class="drive-empty">No product folders yet. Create your first product folder above.</div>';return;}
-  list.innerHTML=folders.map(f=>`
-    <section class="drive-product" data-drive-product="${escapeDriveHtml(f.id)}">
-      <div class="drive-product-head">
-        <div class="drive-product-name" role="button" tabindex="0" data-drive-open="${escapeDriveHtml(f.id)}" title="Click to view all uploaded files">${escapeDriveHtml(f.name)}</div>
-        <div class="drive-upload-actions">
-          <button class="drive-btn primary drive-upload-one" data-drive-upload-product="${escapeDriveHtml(f.id)}">＋ Upload File(s)</button>
-          <button class="drive-btn drive-upload-one" data-drive-upload-folder="${escapeDriveHtml(f.id)}">📁 Upload Folder</button>
-          <input class="drive-file-input" data-drive-product-input="${escapeDriveHtml(f.id)}" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv,.pdf">
-          <input class="drive-file-input" data-drive-folder-input="${escapeDriveHtml(f.id)}" type="file" multiple webkitdirectory directory accept=".xlsx,.xls,.xlsm,.csv,.pdf">
-        </div>
-      </div>
-      <div class="drive-file-area" id="driveFiles_${escapeDriveHtml(f.id)}" hidden><div class="drive-empty">Click the product number to view files.</div></div>
-    </section>`).join('');
-  list.querySelectorAll('[data-drive-open]').forEach(el=>{
-    const open=()=>toggleEconomProductFolder(el.dataset.driveOpen);
-    el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};
-  });
-  list.querySelectorAll('[data-drive-upload-product]').forEach(btn=>{
-    const id=btn.dataset.driveUploadProduct;
-    const input=list.querySelector(`[data-drive-product-input="${CSS.escape(id)}"]`);
-    btn.onclick=()=>input.click();
-    input.onchange=async e=>{const files=Array.from(e.target.files||[]);if(files.length)await uploadEconomDriveFiles(id,files);e.target.value='';};
-  });
-  list.querySelectorAll('[data-drive-upload-folder]').forEach(btn=>{
-    const id=btn.dataset.driveUploadFolder;
-    const input=list.querySelector(`[data-drive-folder-input="${CSS.escape(id)}"]`);
-    btn.onclick=()=>input.click();
-    input.onchange=async e=>{const files=Array.from(e.target.files||[]);if(files.length)await uploadEconomDriveFiles(id,files);e.target.value='';};
-  });
-}
-async function toggleEconomProductFolder(folderId){
-  const area=document.getElementById('driveFiles_'+folderId);if(!area)return;
-  const isOpen=!area.hidden;
-  area.hidden=isOpen;
-  if(!isOpen) await openEconomProductFolder(folderId);
-}
-async function ensureEconomSubfolder(parentId,name){
-  const safe=name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-  const q=encodeURIComponent(`'${parentId}' in parents and name='${safe}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-  const found=await driveApi(`files?q=${q}&fields=files(id,name)&pageSize=5`);
-  if(found.files?.length)return found.files[0].id;
-  const created=await driveApi('files?fields=id,name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',parents:[parentId]})});
-  return created.id;
-}
-async function createEconomProductFolder(){
-  const input=document.getElementById('driveProductName');
-  const name=(input?.value||'').trim();
-  const rootId=localStorage.getItem(ECON_DRIVE_ROOT_KEY);
-  if(!rootId){driveStatus('Select an existing parent folder first.',true);return;}
-  if(!name){driveStatus('Enter a product number.',true);input?.focus();return;}
-  try{
-    const safe=name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-    const q=encodeURIComponent(`'${rootId}' in parents and name='${safe}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-    const existing=await driveApi(`files?q=${q}&fields=files(id,name)&pageSize=5`);
-    let productId;
-    if((existing.files||[]).length){
-      productId=existing.files[0].id;
-      driveStatus(`Product folder "${name}" already exists. Checking report folders…`);
-    }else{
-      const created=await driveApi('files?fields=id,name,mimeType',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',parents:[rootId]})});
-      productId=created.id;
-    }
-    await ensureEconomSubfolder(productId,'Excel Reports');
-    await ensureEconomSubfolder(productId,'PDF Reports');
-    input.value='';
-    driveStatus(`Product "${name}" is ready. Excel Reports and PDF Reports folders are available.`);
-    await loadEconomProductFolders();
-  }catch(e){console.error(e);driveStatus(e.message,true);}
-}
-async function openEconomProductFolder(folderId){
-  const area=document.getElementById('driveFiles_'+folderId);if(!area)return;
-  econDriveSelectedProduct=folderId;
-  area.hidden=false;
-  area.innerHTML='<div class="drive-empty">Loading files…</div>';
-  try{
-    const excelFolderId=await ensureEconomSubfolder(folderId,'Excel Reports');
-    const pdfFolderId=await ensureEconomSubfolder(folderId,'PDF Reports');
-    const [excels,pdfs,legacy]=await Promise.all([
-      listAllDriveChildren(excelFolderId),
-      listAllDriveChildren(pdfFolderId),
-      listAllDriveChildren(folderId)
-    ]);
-    const legacyFiles=legacy.filter(f=>f.mimeType!=='application/vnd.google-apps.folder');
-    const oldExcel=legacyFiles.filter(f=>/\.(xlsx?|xlsm|csv)$/i.test(f.name));
-    const oldPdf=legacyFiles.filter(f=>/\.pdf$/i.test(f.name));
-    const oldOther=legacyFiles.filter(f=>!oldExcel.includes(f)&&!oldPdf.includes(f));
-    area.innerHTML=`
-      <div class="drive-file-section"><div class="drive-file-title">📊 Excel Reports</div>${driveFileRows([...excels,...oldExcel])}</div>
-      <div class="drive-file-section"><div class="drive-file-title">📄 PDF Reports</div>${driveFileRows([...pdfs,...oldPdf])}</div>
-      ${oldOther.length?`<div class="drive-file-section"><div class="drive-file-title">Other Existing Files</div>${driveFileRows(oldOther)}</div>`:''}`;
-    area.querySelectorAll('[data-drive-delete-file]').forEach(b=>b.onclick=()=>deleteEconomDriveFile(b.dataset.driveDeleteFile,folderId));
-  }catch(e){console.error(e);area.innerHTML=`<div class="drive-empty">${escapeDriveHtml(e.message)}</div>`;}
-}
-function driveFileRows(files){
-  return files.length?files.map(f=>`<div class="drive-file-row">
-    <span>${/\.pdf$/i.test(f.name)?'📄':'📊'}</span>
-    <span class="drive-file-name">${escapeDriveHtml(f.name)} <span class="drive-small">${f.modifiedTime?new Date(f.modifiedTime).toLocaleDateString():''}</span></span>
-    <a href="${escapeDriveHtml(f.webViewLink||('https://drive.google.com/file/d/'+f.id+'/view'))}" target="_blank" rel="noopener">View</a>
-    <a href="https://drive.google.com/uc?export=download&id=${encodeURIComponent(f.id)}" target="_blank" rel="noopener">Download</a>
-    <button class="drive-btn" data-drive-delete-file="${escapeDriveHtml(f.id)}">Delete</button>
-  </div>`).join(''):'<div class="drive-empty">No files uploaded yet.</div>';
-}
-function driveFileSection(title,files){
-  return `<div class="drive-file-section"><div class="drive-file-title">${title}</div>${
-    files.length?files.map(f=>`<div class="drive-file-row">
-      <span>${title.startsWith('Excel')?'📊':'📄'}</span>
-      <span class="drive-file-name">${escapeDriveHtml(f.name)} <span class="drive-small">${f.modifiedTime?new Date(f.modifiedTime).toLocaleDateString():''}</span></span>
-      <a href="${escapeDriveHtml(f.webViewLink||('https://drive.google.com/file/d/'+f.id+'/view'))}" target="_blank" rel="noopener">View</a>
-      <a href="https://drive.google.com/uc?export=download&id=${encodeURIComponent(f.id)}" target="_blank" rel="noopener">Download</a>
-      <button class="drive-btn" data-drive-delete-file="${escapeDriveHtml(f.id)}">Delete</button>
-    </div>`).join(''):'<div class="drive-empty">No files uploaded.</div>'
-  }</div>`;
-}
-async function uploadEconomDriveFile(folderId,file,refresh=true){
-  if(!file)return;
-  const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);
-  const isExcel=/\.(xlsx?|xlsm|csv)$/i.test(file.name);
-  if(!isPdf&&!isExcel){driveStatus('Only PDF and Excel files are allowed.',true);return;}
-  try{
-    driveStatus('Preparing upload: '+file.name+'…');
-    const targetFolder=await ensureEconomSubfolder(folderId,isPdf?'PDF Reports':'Excel Reports');
-    const metadata={name:file.name,mimeType:file.type||'application/octet-stream',parents:[targetFolder]};
-    const boundary='econ_wip_'+Date.now();
-    const body=new Blob([
-      '--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',
-      JSON.stringify(metadata)+'\r\n',
-      '--'+boundary+'\r\nContent-Type: '+(file.type||'application/octet-stream')+'\r\n\r\n',
-      file,'\r\n--'+boundary+'--'
-    ],{type:'multipart/related; boundary='+boundary});
-    const response=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink',{
-      method:'POST',headers:{Authorization:'Bearer '+econDriveAccessToken},body
-    });
-    if(!response.ok){const err=await response.json().catch(()=>({}));throw new Error(err.error?.message||'Upload failed');}
-    driveStatus('Uploaded: '+file.name);
-    if(refresh) await openEconomProductFolder(folderId);
-    return true;
-  }catch(e){console.error(e);driveStatus(e.message,true);return false;}
-}
-async function uploadEconomDriveFiles(folderId,files){
-  const allowed=files.filter(f=>/\.(pdf|xlsx?|xlsm|csv)$/i.test(f.name));
-  if(!allowed.length){driveStatus('Selected folder has no PDF or Excel/CSV files.',true);return;}
-  const skipped=files.length-allowed.length;let done=0,failed=0;
-  for(const file of allowed){driveStatus(`Uploading ${done+failed+1}/${allowed.length}: ${file.webkitRelativePath||file.name}`);const ok=await uploadEconomDriveFile(folderId,file,false);if(ok)done++;else failed++;}
-  await openEconomProductFolder(folderId);
-  driveStatus(`Folder upload complete: ${done} uploaded, ${failed} failed${skipped?`, ${skipped} unsupported file(s) skipped`:''}.`,failed>0);
-}
-async function deleteEconomDriveFile(fileId,folderId){
-  if(!confirm('Delete this report from Google Drive?'))return;
-  try{await driveApi('files/'+encodeURIComponent(fileId),{method:'DELETE'});driveStatus('File deleted.');await openEconomProductFolder(folderId);}
-  catch(e){driveStatus(e.message,true);}
-}
-async function deleteEconomProductFolder(folderId){
-  if(!confirm('Delete this product folder and all files inside it from Google Drive? This cannot be undone.'))return;
-  try{await driveApi('files/'+encodeURIComponent(folderId),{method:'DELETE'});driveStatus('Product folder deleted.');await loadEconomProductFolders();}
-  catch(e){driveStatus(e.message,true);}
-}
-async function listAllDriveChildren(parentId){
-  let files=[],pageToken='';do{const q=encodeURIComponent(`'${parentId}' in parents and trashed=false`);const token=pageToken?`&pageToken=${encodeURIComponent(pageToken)}`:'';const d=await driveApi(`files?q=${q}&fields=nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink)&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true${token}`);files.push(...(d.files||[]));pageToken=d.nextPageToken||'';}while(pageToken);return files;
-}
-function normalizeSerialText(v){return String(v??'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
-function serialFieldDetails(raw,serial){
-  const text=String(raw||'').replace(/\s+/g,' ').trim();
-  const labels={
-    'Unit':['Unit','Unit No','Unit Number','Board No','Board Number'],
-    'SI No':['SI No','SI Number','Serial No','Serial Number','S No','S/N'],
-    'Pass Date':['Pass Date','Test Date','Date','Testing Date'],
-    'Tested By':['Tested By','Operator','Test Engineer','Engineer','User']
+async function trRun(task){try{await task();}catch(e){console.error(e);trStatus(e.message,true);}}
+function renderDriveManager(box){
+  trEl('trRoot')&&trDraw();
+  if(trEl('trRoot')&&box.contains(trEl('trRoot')))return;
+  box.innerHTML=`<div class="drive-wrap" id="trRoot">
+    <div class="drive-toolbar" id="trLogin">
+      <input class="drive-btn" id="trUrlInput" placeholder="Supabase Function URL" value="${trEsc(trUrl())}" ${TR_DEFAULT_URL?'hidden':''} style="flex:2;min-width:200px">
+      <input class="drive-btn" id="trPassInput" type="password" placeholder="Passcode" style="flex:1;min-width:120px">
+      <button class="drive-btn primary" id="trConnect">Connect</button>
+    </div>
+    <div id="trUsage" class="drive-status"></div>
+    <div class="drive-search-row"><input id="driveSerialSearch" type="text" placeholder="Search serial no / file / folder"><button class="drive-btn" id="trClear">✕ Clear</button></div>
+    <div class="drive-toolbar">
+      <button class="drive-btn primary" id="trNew">+ Folder</button>
+      <button class="drive-btn" id="trUpFile">Upload files</button>
+      <button class="drive-btn" id="trUpDir">Upload folder</button>
+      <button class="drive-btn" id="trRefresh">Refresh</button>
+      <button class="drive-btn" id="trLogout">Disconnect</button>
+      <input type="file" id="trFiles" class="drive-file-input" multiple accept=".pdf,.xlsx,.xls,.xlsm,.csv">
+      <input type="file" id="trDir" class="drive-file-input" multiple webkitdirectory>
+    </div>
+    <div class="drive-status" id="driveStatus"></div>
+    <div id="trCrumbs" style="display:flex;gap:5px;flex-wrap:wrap;margin:6px 0"></div>
+    <div id="trList"></div>
+  </div>`;
+  trEl('trConnect').onclick=()=>{
+    if(!TR_DEFAULT_URL)localStorage.setItem('econTrUrl',trEl('trUrlInput').value.trim());
+    sessionStorage.setItem('econTrPass',trEl('trPassInput').value);trLoad();
   };
-  const found=[];
-  for(const [out,names] of Object.entries(labels)){
-    let value='';
-    for(const label of names){
-      const re=new RegExp('(?:^|[|,;\\s])'+label.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&')+'\\s*[:=\\-]?\\s*([^|,;]{1,60})','i');
-      const m=text.match(re);if(m){value=m[1].trim().replace(/^(?:[:=\\-]\\s*)/,'');break;}
-    }
-    if(value)found.push(`${out}: ${value}`);
+  trEl('trLogout').onclick=()=>{sessionStorage.removeItem('econTrPass');trTree=null;trCwd='';trText.clear();trDraw();};
+  trEl('trRefresh').onclick=trLoad;
+  trEl('trNew').onclick=()=>trRun(async()=>{
+    if(!trTree)throw new Error('Connect first.');
+    const n=prompt('New folder name')?.trim();if(!n)return;
+    await trApi('mkdir',{path:trJoin(n.replace(/\//g,'_'))});await trLoad();
+  });
+  for(const [btn,inp] of [['trUpFile','trFiles'],['trUpDir','trDir']]){
+    trEl(btn).onclick=()=>trTree?trEl(inp).click():trStatus('Connect first.',true);
+    trEl(inp).onchange=e=>{const f=[...e.target.files];e.target.value='';trUpload(f);};
   }
-  if(!found.some(x=>x.toUpperCase().includes('SI NO')) && serial)found.push(`SI No: ${serial}`);
-  return found.length?found.join('  |  '):text.slice(0,420);
+  trEl('driveSerialSearch').oninput=trDraw;
+  trEl('trClear').onclick=()=>{trEl('driveSerialSearch').value='';trDraw();trEl('driveSerialSearch').focus();};
+  trDraw();
+  if(trPass())trLoad();
 }
-async function extractSerialFromExcel(blob,serial){
-  if(!window.XLSX)throw new Error('Excel/CSV reader library is unavailable.');
-  const wb=XLSX.read(await blob.arrayBuffer(),{type:'array',cellText:true,cellDates:true});const matches=[];
-  for(const sheetName of wb.SheetNames){
-    const ws=wb.Sheets[sheetName],rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
-    const header=rows.find((r,i)=>i<8&&r.some(v=>/serial|si\s*no|unit|pass\s*date|tested\s*by/i.test(String(v))))||[];
-    rows.forEach((row,rowNo)=>{
-      const vals=row.map(v=>String(v??'').trim());
-      if(vals.some(v=>normalizeSerialText(v).includes(serial))){
-        const details=[];
-        header.forEach((h,i)=>{const val=vals[i];if(String(h||'').trim()&&val)details.push(`${String(h).trim()}: ${val}`);});
-        const line=details.length?details.join('  |  '):vals.filter(Boolean).join('  |  ');
-        matches.push({sheet:sheetName,row:rowNo+1,line:line.slice(0,1600),details:serialFieldDetails(line,serial)});
+function trBack(){
+  const view=trEl('trViewer'),search=trEl('driveSerialSearch');
+  if(view){view.remove();return;}
+  if(search.value)search.value='';else trCwd=trCwd.split('/').slice(0,-1).join('/');
+  trDraw();
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&trEl('trRoot')){e.preventDefault();trBack();}});
+async function trShowExcel(f){
+  const {url}=await trApi('download-url',{path:f.path});
+  const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
+  const wb=XLSX.read(await r.arrayBuffer(),{type:'array'});
+  trEl('trViewer')?.remove();
+  const v=document.createElement('div');v.id='trViewer';
+  v.style.cssText='position:fixed;inset:0;z-index:9999;background:#fff;color:#111;overflow:auto;padding:12px;font:12px sans-serif';
+  v.innerHTML='<style>#trViewer table{border-collapse:collapse;margin-bottom:14px}#trViewer td{border:1px solid #bbb;padding:4px 7px;white-space:nowrap}</style><button class="drive-btn">← Back</button> <b>'+trEsc(f.path)+'</b>'+
+    wb.SheetNames.map(n=>'<h4>'+trEsc(n)+'</h4><table>'+XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''}).map(row=>'<tr>'+row.map(c=>'<td>'+trEsc(c)+'</td>').join('')+'</tr>').join('')+'</table>').join('');
+  v.querySelector('button').onclick=()=>v.remove();
+  document.body.appendChild(v);
+}
+function trLoad(){return trRun(async()=>{
+  if(!trTree)trStatus('Loading…');
+  trTree=await trApi('tree');
+  if(trCwd&&!trTree.folders.includes(trCwd))trCwd='';
+  trStatus('');trDraw();trIndex();
+});}
+function trRow(icon,label,sub,actions,open){
+  const row=document.createElement('div');row.className='drive-file-row';
+  row.innerHTML=`<span class="drive-file-name" style="cursor:pointer">${icon} ${trEsc(label)} <span class="drive-small">${trEsc(sub)}</span></span>`;
+  row.firstChild.onclick=open;
+  actions.forEach(([t,fn])=>{const b=document.createElement('button');b.className='drive-btn';b.textContent=t;b.onclick=fn;row.appendChild(b);});
+  trEl('trList').appendChild(row);
+}
+function trFolderRow(path,label){
+  trRow('📁',label,'',[['Download',()=>trZip(path)],['Rename',()=>trRename(path)],['Delete',()=>trDelete(path,true)]],()=>{trCwd=path;trEl('driveSerialSearch').value='';trDraw();});
+}
+function trFileRow(f,label,sub){
+  trRow(/\.pdf$/i.test(f.path)?'📄':'📊',label,sub,[['View',()=>trView(f)],['Download',()=>trOpen(f,true)],['Rename',()=>trRename(f.path)],['Delete',()=>trDelete(f.path)]],()=>trView(f));
+}
+let trZipping=false;
+function trZip(path){
+  if(trZipping)return;trZipping=true;
+  trRun(async()=>{
+    if(!window.JSZip)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('ZIP library load failed. Check internet.'));document.head.appendChild(sc);});
+    const zip=new JSZip(),root=path.split('/').pop(),base=path+'/';
+    const rel=p=>root+'/'+p.slice(base.length);
+    zip.folder(root);
+    trTree.folders.filter(p=>p.startsWith(base)).forEach(p=>zip.folder(rel(p)));
+    const files=trTree.files.filter(f=>f.path.startsWith(base));
+    for(const [i,f] of files.entries()){
+      trStatus(`Preparing ZIP ${i+1}/${files.length}…`);
+      const {url}=await trApi('download-url',{path:f.path});
+      const r=await fetch(url);if(!r.ok)throw new Error('Download failed '+r.status);
+      zip.file(rel(f.path),await r.blob());
+    }
+    const a=document.createElement('a');a.href=URL.createObjectURL(await zip.generateAsync({type:'blob'}));a.download=root+'.zip';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    trStatus(root+'.zip downloaded.');
+  }).finally(()=>{trZipping=false;});
+}
+function trView(f){if(/\.pdf$/i.test(f.path))trOpen(f,false);else trRun(()=>trShowExcel(f));}
+function trDraw(){
+  const list=trEl('trList');if(!list)return;
+  list.innerHTML='';trEl('trCrumbs').innerHTML='';
+  const cb=trEl('trConnect');cb.textContent=trTree?'Connected':'Connect';
+  if(trTree)cb.style.setProperty('background','#159957','important');else cb.style.removeProperty('background');
+  if(!trTree){trEl('trUsage').textContent='';return;}
+  const used=trTree.files.reduce((n,f)=>n+f.size,0),pct=Math.min(100,used/TR_TOTAL*100);
+  trEl('trUsage').innerHTML=`Used ${trSize(used)} of ${trSize(TR_TOTAL)} · Free ${trSize(Math.max(0,TR_TOTAL-used))}<div style="height:4px;background:#2c2154;border-radius:4px;margin-top:4px"><div style="height:4px;width:${Math.max(pct,used?1:0)}%;background:#7c5cff;border-radius:4px"></div></div>`;
+  const q=trNorm(trEl('driveSerialSearch').value);
+  if(q){
+    trTree.folders.filter(p=>trNorm(p.split('/').pop()).includes(q)).forEach(p=>trFolderRow(p,p));
+    for(const f of trTree.files){
+      const hit=(trText.get(f.path)?.lines||[]).find(l=>l.n.includes(q));
+      if(hit||trNorm(f.path.split('/').pop()).includes(q))trFileRow(f,f.path,hit?'Tested date: '+(hit.d||'-')+' · Tested by: '+(hit.by||'-'):'');
+    }
+    if(!list.children.length)list.innerHTML=`<div class="drive-empty">${trLeft?'Still reading reports…':'Not found.'}</div>`;
+    else if(trLeft)list.insertAdjacentHTML('beforeend',`<div class="drive-small">Still reading ${trLeft} report(s)…</div>`);
+    return;
+  }
+  const parts=trCwd?trCwd.split('/'):[];
+  const back=document.createElement('button');back.className='drive-btn';back.textContent='← Back';back.disabled=!trCwd;back.onclick=trBack;trEl('trCrumbs').appendChild(back);
+  ['Home',...parts].forEach((n,i)=>{const b=document.createElement('button');b.className='drive-btn';b.textContent=n;b.onclick=()=>{trCwd=parts.slice(0,i).join('/');trDraw();};trEl('trCrumbs').appendChild(b);});
+  const inside=p=>p.slice(0,p.lastIndexOf('/')+1)===(trCwd?trCwd+'/':'');
+  trTree.folders.filter(inside).sort().forEach(p=>trFolderRow(p,p.split('/').pop()));
+  trTree.files.filter(f=>inside(f.path)).forEach(f=>trFileRow(f,f.path.split('/').pop(),trSize(f.size)));
+  if(!list.children.length)list.innerHTML='<div class="drive-empty">Empty folder.</div>';
+}
+function trRename(path){trRun(async()=>{
+  const old=path.split('/').pop(),n=prompt('New name',old)?.trim();if(!n||n===old)return;
+  trStatus('Renaming…');await trApi('rename',{path,newName:n});await trLoad();
+});}
+function trDelete(path,folder){
+  if(!confirm(folder?`Delete folder "${path}" and everything inside it?`:`Delete "${path}"?`))return;
+  trRun(async()=>{trStatus('Deleting…');await trApi('delete',{path});await trLoad();});
+}
+function trOpen(f,download){
+  const tab=download?null:window.open('','_blank');
+  trRun(async()=>{try{const {url}=await trApi('download-url',{path:f.path,download});if(tab)tab.location=url;else location.href=url;}catch(e){tab?.close();throw e;}});
+}
+async function trUpload(files){
+  const ok=files.filter(f=>/\.(pdf|xlsx?|xlsm|csv)$/i.test(f.name));
+  let done=0,err='';
+  for(const [i,file] of ok.entries()){
+    trStatus(`Uploading ${i+1}/${ok.length}…`);
+    try{
+      if(file.size>50*1024*1024)throw new Error('File over 50 MB');
+      const {url}=await trApi('upload-url',{path:trJoin(file.webkitRelativePath||file.name)});
+      const r=await fetch(url,{method:'PUT',headers:{'Content-Type':file.type||'application/octet-stream','x-upsert':'true'},body:file});
+      if(!r.ok)throw new Error('Upload failed '+r.status);
+      done++;
+    }catch(e){err=e.message;}
+  }
+  await trLoad();
+  trStatus(`${done} uploaded, ${ok.length-done} failed, ${files.length-ok.length} skipped. ${err}`,!!err);
+}
+function trDb(mode,fn){return new Promise((res,rej)=>{
+  const o=indexedDB.open('econTrIndex2',1);
+  o.onupgradeneeded=()=>o.result.createObjectStore('f');
+  o.onerror=()=>rej(o.error);
+  o.onsuccess=()=>{const r=fn(o.result.transaction('f',mode).objectStore('f'));r.onsuccess=()=>{res(r.result);o.result.close();};r.onerror=()=>rej(r.error);};
+});}
+async function trRead(blob,name){
+  const lines=[],add=(at,t,d,by)=>{t=t.replace(/\s+/g,' ').trim();if(t)lines.push({at,t,d,by,n:trNorm(t)});};
+  const dateIn=t=>(String(t).match(/\b(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4})\b/)||[])[0]||'';
+  if(/\.pdf$/i.test(name)){
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf=await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;let ocr=null;
+    for(let p=1;p<=pdf.numPages;p++){
+      const page=await pdf.getPage(p),rows=new Map();
+      for(const it of (await page.getTextContent()).items){const y=Math.round(it.transform[5]);rows.set(y,(rows.get(y)||'')+' '+it.str);}
+      let found=[...rows.values()].filter(t=>t.trim());
+      if(!found.length&&window.Tesseract){
+        ocr=ocr||await Tesseract.createWorker('eng');
+        const vp=page.getViewport({scale:1.5}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+        await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+        found=((await ocr.recognize(c)).data.text||'').split('\n');
       }
-    });
-  }
-  return matches;
-}
-async function extractSerialFromPdf(blob,serial,ocrWorker){
-  if(!window.pdfjsLib)throw new Error('PDF reader library is unavailable.');
-  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const pdf=await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;const matches=[];
-  for(let p=1;p<=pdf.numPages;p++){
-    const page=await pdf.getPage(p),c=await page.getTextContent(),map=new Map();
-    for(const it of c.items){if(!it.str?.trim())continue;const y=Math.round(it.transform?.[5]||0);if(!map.has(y))map.set(y,[]);map.get(y).push({x:it.transform?.[4]||0,t:it.str});}
-    const lines=[...map.entries()].map(([y,a])=>({y,line:a.sort((x,z)=>x.x-z.x).map(x=>x.t).join(' ').replace(/\s+/g,' ').trim()})).sort((a,b)=>b.y-a.y);
-    let pageHits=[];
-    for(let i=0;i<lines.length;i++)if(normalizeSerialText(lines[i].line).includes(serial)){
-      const context=lines.slice(Math.max(0,i-2),Math.min(lines.length,i+3)).map(x=>x.line).join(' | ').slice(0,1600);
-      pageHits.push({page:p,line:context,details:serialFieldDetails(context,serial),method:'Text'});
+      const all=found.join('\n'),by=(all.match(/tested\s*by\s*[:\-]?[ \t]*([A-Za-z][A-Za-z.]*)/i)||[])[1]||'';
+      const d=(all.match(/date\s*[:\-]?\s*(\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4})/i)||[])[1]||dateIn(all);
+      found.forEach(t=>add('Page '+p,t,dateIn(t)||d,by));
     }
-    // Scanned/image-only PDFs have no selectable text. OCR is used as a fallback on pages without a text-layer match.
-    if(!pageHits.length && ocrWorker){
-      try{
-        const viewport=page.getViewport({scale:1.65}),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-        await page.render({canvasContext:ctx,viewport}).promise;
-        const result=await ocrWorker.recognize(canvas),ocrText=result.data?.text||'';
-        const ocrLines=ocrText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-        for(let i=0;i<ocrLines.length;i++)if(normalizeSerialText(ocrLines[i]).includes(serial)){
-          const context=ocrLines.slice(Math.max(0,i-2),Math.min(ocrLines.length,i+3)).join(' | ').slice(0,1600);
-          pageHits.push({page:p,line:context,details:serialFieldDetails(context,serial),method:'OCR'});
-        }
-        canvas.width=canvas.height=1;
-      }catch(ocrError){console.warn('OCR failed on PDF page',p,ocrError);}
+    if(ocr)await ocr.terminate();
+  }else{
+    const wb=XLSX.read(await blob.arrayBuffer(),{type:'array'});
+    const byRe=/tested\s*by|tester|operator|engineer|^user/i;
+    for(const n of wb.SheetNames){
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});
+      const head=rows.slice(0,15).find(r=>r.some(c=>byRe.test(String(c).trim())||/^(test(ed|ing)?\s*)?date/i.test(String(c).trim())))||[];
+      const bi=head.findIndex(c=>byRe.test(String(c).trim())),di=head.findIndex(c=>/date/i.test(c));
+      rows.forEach((r,i)=>{
+        const guess=[...r].reverse().find(c=>/^[A-Za-z][A-Za-z .]+$/.test(String(c).trim())&&!/^(pass|fail|ok|ng)$/i.test(String(c).trim()));
+        add(n+' row '+(i+1),r.join(' | '),(di>=0&&r[di])||dateIn(r.join(' ')),bi>=0?r[bi]:guess||'');
+      });
     }
-    matches.push(...pageHits);
   }
-  return matches;
+  return lines;
 }
-async function searchEconomSerialReports(){
-  const input=document.getElementById('driveSerialSearch'),serial=normalizeSerialText(input.value),out=document.getElementById('driveSearchResults'),progress=document.getElementById('driveSearchProgress'),bar=document.getElementById('driveSearchProgressBar');
-  if(!serial){out.innerHTML='<div class="drive-empty">Enter a serial number / SI No.</div>';return;}
-  if(!econDriveAccessToken){driveStatus('Connect Google Drive first.',true);return;}
-  progress.hidden=false;bar.style.width='0%';out.innerHTML='<div class="drive-empty">Searching Excel and PDF reports. Scanned PDFs will also be checked with OCR…</div>';
-  let ocrWorker=null;
-  try{
-    const root=localStorage.getItem(ECON_DRIVE_ROOT_KEY);if(!root)throw Error('Select the Drive parent folder first.');
-    const products=(await listAllDriveChildren(root)).filter(x=>x.mimeType==='application/vnd.google-apps.folder'),files=[];
-    for(const product of products){
-      const children=await listAllDriveChildren(product.id);
-      for(const sub of children.filter(x=>x.mimeType==='application/vnd.google-apps.folder'&&/^(PDF|Excel) Reports$/i.test(x.name))){
-        for(const f of await listAllDriveChildren(sub.id))if(/\.(pdf|xlsx?|xlsm|csv)$/i.test(f.name))files.push({...f,productName:product.name});
+async function trIndex(){
+  if(trIndexing||!trTree)return;trIndexing=true;
+  const todo=trTree.files.filter(f=>trText.get(f.path)?.modified!==f.modified);
+  trLeft=todo.length;
+  const worker=async()=>{for(let f;trTree&&(f=todo.shift());){
+    try{
+      let c=await trDb('readonly',s=>s.get(f.path)).catch(()=>null);
+      if(c?.modified!==f.modified){
+        const {url}=await trApi('download-url',{path:f.path});
+        const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
+        c={modified:f.modified,lines:await trRead(await r.blob(),f.path)};
+        await trDb('readwrite',s=>s.put(c,f.path)).catch(()=>{});
       }
-      for(const f of children)if(f.mimeType!=='application/vnd.google-apps.folder'&&/\.(pdf|xlsx?|xlsm|csv)$/i.test(f.name))files.push({...f,productName:product.name});
-    }
-    // Remove duplicate file IDs if a legacy report is also referenced through another folder.
-    const uniqueFiles=[...new Map(files.map(f=>[f.id,f])).values()];
-    const hits=[];let i=0;
-    for(const f of uniqueFiles){
-      try{
-        driveStatus(`Searching ${i+1}/${uniqueFiles.length}: ${f.name}`);
-        const r=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`,{headers:{Authorization:'Bearer '+econDriveAccessToken}});
-        if(!r.ok)throw Error(`Download failed (${r.status})`);
-        const blob=await r.blob();let m=[];
-        if(/\.pdf$/i.test(f.name)){
-          // Create one reusable OCR worker only when needed; text-based PDFs are checked first.
-          try{m=await extractSerialFromPdf(blob,serial,null);}catch(e){console.warn('PDF text extraction failed; OCR fallback will be attempted.',e);}
-          if(!m.length && window.Tesseract){
-            if(!ocrWorker)ocrWorker=await Tesseract.createWorker('eng');
-            m=await extractSerialFromPdf(blob,serial,ocrWorker);
-          }
-        }else m=await extractSerialFromExcel(blob,serial);
-        if(m.length)hits.push({file:f,matches:m});
-      }catch(e){console.warn('Could not search',f.name,e);}
-      i++;bar.style.width=(uniqueFiles.length?Math.round(i/uniqueFiles.length*100):100)+'%';
-    }
-    if(!hits.length)out.innerHTML=`<div class="drive-empty">${escapeDriveHtml(input.value)} not found in ${uniqueFiles.length} report(s). Check that the serial number is correct and that the Google account can access the selected folders.</div>`;
-    else out.innerHTML=`<div class="drive-small">Found in ${hits.length} file(s) • ${hits.reduce((n,h)=>n+h.matches.length,0)} match(es)</div>`+hits.map(h=>`<div class="drive-match"><div class="drive-match-meta">${escapeDriveHtml(h.file.productName)} • ${/\.pdf$/i.test(h.file.name)?'PDF':'Excel'}</div><b style="font-size:11px">${escapeDriveHtml(h.file.name)}</b>${h.matches.map(m=>`<div class="drive-match-line"><b>${escapeDriveHtml(m.details||serialFieldDetails(m.line,serial))}</b><div>${escapeDriveHtml(m.line)}</div><span class="drive-small">${m.page?`Page ${m.page}${m.method==='OCR'?' • OCR':''}`:`${escapeDriveHtml(m.sheet)} • Row ${m.row}`}</span></div>`).join('')}<div class="drive-match-links"><a target="_blank" rel="noopener" href="https://drive.google.com/file/d/${encodeURIComponent(h.file.id)}/view">Open report</a><button type="button" class="drive-btn primary" data-drive-download-id="${escapeDriveHtml(h.file.id)}" data-drive-download-name="${escapeDriveHtml(h.file.name)}">Download matching report</button></div></div>`).join('');
-    out.querySelectorAll('[data-drive-download-id]').forEach(btn=>btn.addEventListener('click',()=>downloadEconomDriveFile(btn.dataset.driveDownloadId,btn.dataset.driveDownloadName,btn)));
-    driveStatus(`Search complete: ${hits.length} matching report file(s) out of ${uniqueFiles.length}.`);
-  }catch(e){out.innerHTML=`<div class="drive-empty">${escapeDriveHtml(e.message)}</div>`;driveStatus(e.message,true);}
-  finally{progress.hidden=true;if(ocrWorker){try{await ocrWorker.terminate();}catch(e){}}}
-}
-
-async function downloadEconomDriveFile(fileId,fileName,button){
-  if(!econDriveAccessToken){driveStatus('Connect Google Drive first.',true);return;}
-  const originalText=button?.textContent;
-  try{
-    if(button){button.disabled=true;button.textContent='Downloading…';}
-    const response=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,{
-      method:'GET',headers:{Authorization:'Bearer '+econDriveAccessToken}
-    });
-    if(!response.ok){
-      let detail='';try{const data=await response.json();detail=data.error?.message||'';}catch(e){}
-      throw new Error(`Google Drive download failed (${response.status})${detail?': '+detail:''}`);
-    }
-    const blob=await response.blob();
-    if(!blob.size)throw new Error('The downloaded file is empty. Please check Drive access.');
-    const objectUrl=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=objectUrl;a.download=fileName||'Drive_Report';document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
-    driveStatus('Downloaded: '+(fileName||'report'));
-  }catch(error){
-    console.error('Authenticated Drive download failed:',error);
-    driveStatus(error.message||'Unable to download this report.',true);
-    alert(error.message||'Unable to download this report. Reconnect Google Drive and try again.');
-  }finally{if(button){button.disabled=false;button.textContent=originalText||'Download matching report';}}
-}
-
-function escapeDriveHtml(value){
-  return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      trText.set(f.path,c);
+    }catch(e){console.warn('Index failed',f.path,e);}
+    trLeft--;if(trEl('driveSerialSearch')?.value)trDraw();
+  }};
+  await Promise.all([worker(),worker(),worker()]);
+  trIndexing=false;trLeft=0;
 }
 </script>
 
@@ -5305,55 +5105,4 @@ document.addEventListener('DOMContentLoaded', function(){
 .drive-match-links{align-items:center;flex-wrap:wrap}
 .drive-match-links button{min-height:28px}
 </style>
-<script id="drive-fast-search-overrides">
-const ECON_DRIVE_INDEX_DB='econWipDriveSearchIndex_v2';
-function openEconomDriveIndex(){return new Promise((resolve,reject)=>{const req=indexedDB.open(ECON_DRIVE_INDEX_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('files'))req.result.createObjectStore('files',{keyPath:'id'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
-async function getEconomCachedIndex(id,modifiedTime,size){const dbx=await openEconomDriveIndex();return new Promise((resolve,reject)=>{const r=dbx.transaction('files').objectStore('files').get(id);r.onsuccess=()=>{const v=r.result;resolve(v&&v.modifiedTime===modifiedTime&&String(v.size||'')===String(size||'')?v:null);};r.onerror=()=>reject(r.error);});}
-async function putEconomCachedIndex(item){const dbx=await openEconomDriveIndex();return new Promise((resolve,reject)=>{const tx=dbx.transaction('files','readwrite');tx.objectStore('files').put(item);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
-async function buildEconomFileIndex(file){
- const cached=await getEconomCachedIndex(file.id,file.modifiedTime,file.size);if(cached)return cached;
- const response=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media&supportsAllDrives=true`,{headers:{Authorization:'Bearer '+econDriveAccessToken}});
- if(!response.ok){let detail='';try{detail=(await response.json()).error?.message||'';}catch(e){}throw new Error(`HTTP ${response.status} ${detail}`);}
- const blob=await response.blob(),rows=[];
- if(/\.pdf$/i.test(file.name)){
-  if(!window.pdfjsLib)throw new Error('PDF.js library is unavailable.');
-  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const pdf=await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;let hasText=false;
-  for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),content=await page.getTextContent(),map=new Map();for(const it of content.items){if(!it.str?.trim())continue;hasText=true;const y=Math.round(it.transform?.[5]||0);if(!map.has(y))map.set(y,[]);map.get(y).push({x:it.transform?.[4]||0,t:it.str});}const ls=[...map.entries()].map(([y,a])=>({y,line:a.sort((x,z)=>x.x-z.x).map(x=>x.t).join(' ').replace(/\s+/g,' ').trim()})).sort((a,b)=>b.y-a.y);for(let i=0;i<ls.length;i++)rows.push({page:p,line:ls.slice(Math.max(0,i-1),Math.min(ls.length,i+2)).map(x=>x.line).join(' | ')});}
-  if(!hasText&&window.Tesseract){const worker=await Tesseract.createWorker('eng');try{for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),vp=page.getViewport({scale:1.45}),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);await page.render({canvasContext:ctx,viewport:vp}).promise;const rr=await worker.recognize(canvas);(rr.data?.text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).forEach(line=>rows.push({page:p,line}));canvas.width=canvas.height=1;}}finally{await worker.terminate();}}
- }else{
-  if(!window.XLSX)throw new Error('Excel reader library is unavailable.');
-  const wb=XLSX.read(await blob.arrayBuffer(),{type:'array',cellText:true,cellDates:true});
-  for(const sheet of wb.SheetNames){const data=XLSX.utils.sheet_to_json(wb.Sheets[sheet],{header:1,raw:false,defval:''});const header=data.find((r,i)=>i<8&&r.some(v=>/serial|si\s*no|unit|pass\s*date|tested\s*by/i.test(String(v))))||[];data.forEach((r,i)=>{const vals=r.map(v=>String(v??'').trim());const line=header.map((h,j)=>h&&vals[j]?`${h}: ${vals[j]}`:'').filter(Boolean).join(' | ')||vals.filter(Boolean).join(' | ');if(line)rows.push({sheet,row:i+1,line});});}
- }
- const item={id:file.id,name:file.name,productName:file.productName,modifiedTime:file.modifiedTime||'',size:file.size||'',rows,indexedAt:Date.now()};await putEconomCachedIndex(item);return item;
-}
-async function searchEconomSerialReports(){
- const input=document.getElementById('driveSerialSearch'),serial=normalizeSerialText(input?.value),out=document.getElementById('driveSearchResults'),progress=document.getElementById('driveSearchProgress'),bar=document.getElementById('driveSearchProgressBar');
- if(!serial){out.innerHTML='<div class="drive-empty">Enter a serial number / SI No.</div>';return;}if(!econDriveAccessToken){driveStatus('Connect Google Drive first.',true);return;}
- progress.hidden=false;bar.style.width='0%';out.innerHTML='<div class="drive-empty">Searching reports… cached reports are checked instantly.</div>';
- try{
-  const root=localStorage.getItem(ECON_DRIVE_ROOT_KEY);if(!root)throw Error('Select the Drive parent folder first.');
-  const products=(await listAllDriveChildren(root)).filter(x=>x.mimeType==='application/vnd.google-apps.folder'),files=[];
-  const productChildren=await Promise.all(products.map(p=>listAllDriveChildren(p.id).then(children=>({p,children}))));
-  const subFolders=productChildren.flatMap(({p,children})=>children.filter(x=>x.mimeType==='application/vnd.google-apps.folder'&&/^(PDF|Excel) Reports$/i.test(x.name)).map(x=>({p,folder:x})));
-  const nested=await Promise.all(subFolders.map(async x=>(await listAllDriveChildren(x.folder.id)).filter(f=>/\.(pdf|xlsx?|xlsm|csv)$/i.test(f.name)).map(f=>({...f,productName:x.p.name}))));
-  productChildren.forEach(({p,children})=>children.filter(f=>f.mimeType!=='application/vnd.google-apps.folder'&&/\.(pdf|xlsx?|xlsm|csv)$/i.test(f.name)).forEach(f=>nested.push([{...f,productName:p.name}])));
-  const unique=[...new Map(nested.flat().map(f=>[f.id,f])).values()];let next=0,done=0;const hits=[],errors=[];
-  async function worker(){while(true){const idx=next++;if(idx>=unique.length)return;const f=unique[idx];try{driveStatus(`Indexing/searching ${done+1}/${unique.length}: ${f.name}`);const cached=await buildEconomFileIndex(f),matches=cached.rows.filter(r=>normalizeSerialText(r.line).includes(serial));if(matches.length)hits.push({file:f,matches:matches.map(m=>({...m,details:serialFieldDetails(m.line,serial)}))});}catch(e){errors.push({name:f.name,error:e.message});console.warn('Search index error',f.name,e);}done++;bar.style.width=(unique.length?Math.round(done/unique.length*100):100)+'%';}}
-  await Promise.all(Array.from({length:Math.min(5,unique.length||1)},worker));
-  if(!hits.length)out.innerHTML=`<div class="drive-empty">${escapeDriveHtml(input.value)} not found in ${unique.length} reports.${errors.length?` ${errors.length} file(s) could not be read.`:''}</div>`;
-  else out.innerHTML=`<div class="drive-small">Found in ${hits.length} file(s) • ${hits.reduce((n,h)=>n+h.matches.length,0)} match(es)</div>`+hits.map(h=>`<div class="drive-match"><div class="drive-match-meta">${escapeDriveHtml(h.file.productName)} • ${/\.pdf$/i.test(h.file.name)?'PDF':'Excel'}</div><b style="font-size:11px">${escapeDriveHtml(h.file.name)}</b>${h.matches.slice(0,15).map(m=>`<div class="drive-match-line"><b>${escapeDriveHtml(m.details||serialFieldDetails(m.line,serial))}</b><div>${escapeDriveHtml(m.line)}</div><span class="drive-small">${m.page?`Page ${m.page}`:`${escapeDriveHtml(m.sheet||'Sheet')} • Row ${m.row||''}`}</span></div>`).join('')}<div class="drive-match-links"><a target="_blank" rel="noopener" href="https://drive.google.com/file/d/${encodeURIComponent(h.file.id)}/view">Open</a><button type="button" class="drive-btn primary" data-drive-download-id="${escapeDriveHtml(h.file.id)}" data-drive-download-name="${escapeDriveHtml(h.file.name)}">Download</button></div></div>`).join('');
-  out.querySelectorAll('[data-drive-download-id]').forEach(btn=>btn.addEventListener('click',()=>downloadEconomDriveFile(btn.dataset.driveDownloadId,btn.dataset.driveDownloadName,btn)));
-  driveStatus(`Search complete: ${hits.length} matching file(s) from ${unique.length}. Index cached for faster next search.`);
- }catch(e){out.innerHTML=`<div class="drive-empty">${escapeDriveHtml(e.message)}</div>`;driveStatus(e.message,true);}finally{progress.hidden=true;}
-}
-async function downloadEconomDriveFile(fileId,fileName,button){
- if(!econDriveAccessToken){driveStatus('Connect Google Drive first.',true);return;}const old=button?.textContent;
- try{if(button){button.disabled=true;button.textContent='Downloading…';}
-  const response=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,{headers:{Authorization:'Bearer '+econDriveAccessToken}});
-  if(!response.ok){let detail='';try{detail=(await response.json()).error?.message||'';}catch(e){}throw new Error(`Google Drive download failed (${response.status})${detail?': '+detail:''}. Reconnect and approve Drive access if permission was recently changed.`);}
-  const blob=await response.blob();if(!blob.size)throw new Error('Downloaded file is empty.');const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName||'Drive_Report';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);driveStatus('Downloaded: '+fileName);
- }catch(e){console.error(e);driveStatus(e.message,true);alert(e.message);}finally{if(button){button.disabled=false;button.textContent=old||'Download';}}
-}
-</script>
+
