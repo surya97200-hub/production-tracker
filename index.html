@@ -974,6 +974,8 @@
 
 .sr-excel-preview{margin:10px 0 14px;border:1px solid #59458d;border-radius:10px;background:#fff;color:#171233;overflow:hidden}.sr-excel-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:7px;background:#e8edf5;border-bottom:1px solid #c8cfda;color:#202638;font:11px Arial}.sr-excel-tabs{display:flex;gap:4px;overflow:auto;padding:6px;background:#e5e9ef;border-bottom:1px solid #c5ccd6}.sr-excel-tabs button{border:1px solid #b8c2d0;border-radius:5px 5px 0 0;background:#f8fafc;color:#273044;padding:6px 10px;white-space:nowrap;font:11px Arial}.sr-excel-tabs button.active{background:#d9fbe8;border-color:#16a34a;color:#14532d;border-bottom-color:#16a34a;font-weight:800;box-shadow:inset 0 -3px 0 #16a34a}.sr-btn.sr-pick-first{background:#16a34a!important;border:1px solid #15803d!important;color:#fff!important}.sr-btn.sr-pick-second{background:#2563eb!important;border:1px solid #1d4ed8!important;color:#fff!important}.sr-excel-grid th.pick-first,.sr-excel-grid td.pick-first{background:#bbf7d0!important;color:#14532d!important;outline:2px solid #16a34a;outline-offset:-2px}.sr-excel-grid th.pick-second,.sr-excel-grid td.pick-second{background:#bfdbfe!important;color:#1e3a8a!important;outline:2px solid #2563eb;outline-offset:-2px}.sr-excel-grid th.pick{cursor:pointer;font-weight:800}.sr-excel-grid-wrap{height:420px;max-height:420px;overflow:auto;max-height:170px;overflow:auto}.sr-excel-grid{border-collapse:collapse;font:11px Arial;color:#171a22;white-space:nowrap}.sr-excel-grid th,.sr-excel-grid td{border:1px solid #d4d9e1;padding:5px 8px;min-width:75px;max-width:190px;overflow:hidden;text-overflow:ellipsis}.sr-excel-grid thead th{position:sticky;top:0;background:#dce6f1;z-index:2}.sr-excel-grid .rownum{position:sticky;left:0;background:#edf1f5;z-index:1;min-width:34px;text-align:center}.sr-excel-grid th.pick{cursor:pointer;background:#d8ccff;color:#33206f;outline:2px solid #7855dc;outline-offset:-2px}.sr-excel-grid td{background:#fff}.sr-excel-help{font:11px Arial;color:#4b5563;padding:7px 9px;background:#f7f8fb}.sr-create-panel{max-height:94vh!important;overflow:auto!important}
 </style>
+<style>.tr-folder-dragging{opacity:.42!important}.tr-folder-over{outline:2px dashed #8b75d6!important;outline-offset:2px;background:rgba(139,117,214,.12)!important}.drive-file-row[draggable="true"]{touch-action:pan-y}.tr-folder-handle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px;height:25px;margin-right:2px;color:#9b8bd4;cursor:grab;user-select:none;font-size:19px;touch-action:none}.tr-folder-handle:active{cursor:grabbing}.tr-folder-count{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;padding:7px 10px;margin:2px 0 7px;border:1px solid #493a78;border-radius:8px;background:#1b1438;color:#e8e2ff;font-size:11px}.tr-folder-count b{margin-left:auto;color:#71e0a5;font-variant-numeric:tabular-nums;white-space:nowrap}
+</style>
 </head>
 <body>
 <style>
@@ -3849,7 +3851,7 @@
       const host=$(hostId);host.hidden=false;const names=wb.worksheets.map(w=>w.name);const chosen=activeName||names[0];
       const sheet=wb.getWorksheet(chosen);let html=`<div class="sr-excel-tabs">${names.map(n=>`<button type="button" data-xls-sheet="${escapeAttr(n)}" class="${n===chosen?'active':''}">${escapeHtml(n)}</button>`).join('')}</div><div class="sr-excel-grid-wrap"><table class="sr-excel-grid"><thead><tr><th class="rownum">#</th>`;
       const max=Math.min(Math.max(sheet.columnCount||1,1),40);for(let c=1;c<=max;c++){const cls=kind==='ship'?(selectedFirst===c?'pick pick-first':selectedSecond===c?'pick pick-second':'') : '';html+=`<th data-pick-col="${c}" class="${cls}">${colName(c)}${kind==='ship'&&selectedFirst===c?' (1)':kind==='ship'&&selectedSecond===c?' (2)':''}</th>`;}html+='</tr></thead><tbody>';
-      const counts=new Map();if(kind==='ship')sheet.eachRow(row=>[selectedFirst,selectedSecond].filter(Boolean).forEach(c=>{const key=safeCellText(row.getCell(c)).trim().toUpperCase();if(/^EA/.test(key))counts.set(key,(counts.get(key)||0)+1);}));
+      const counts=new Map();if(kind==='ship')sheet.eachRow(row=>[selectedFirst,selectedSecond].filter(Boolean).forEach(c=>{const key=safeCellText(row.getCell(c)).trim().toUpperCase();if(isPackingSerial(key))counts.set(key,(counts.get(key)||0)+1);}));
       const previewDups=new Set([...counts].filter(([,n])=>n>1).map(([key])=>key));
       const maxRow=sheet.rowCount||1;for(let r=1;r<=maxRow;r++){html+=`<tr><th class="rownum">${r}</th>`;for(let c=1;c<=max;c++){const cell=sheet.getCell(r,c);const v=safeCellText(cell);const dup=kind==='ship'&&(selectedFirst===c||selectedSecond===c)&&previewDups.has(v.trim().toUpperCase());const cls=kind==='ship'?(selectedFirst===c?'pick-first':selectedSecond===c?'pick-second':''):'';html+=`<td class="${cls}"${dup?' style="background:#f00;color:#fff"':''} title="${escapeAttr(v)}">${escapeHtml(v)}</td>`;}html+='</tr>'; }html+='</tbody></table></div>';
       host.innerHTML=html;
@@ -4125,6 +4127,8 @@
       }
       return '';
     };
+    // Packing serials may begin with any letter E or with a digit (not only EA).
+    const isPackingSerial=value=>/^(?:E|\d)/i.test(String(value??'').trim());
     const isBlankCell=cell=>safeCellText(cell).trim()==='';
     $('srInspectionFile').addEventListener('change',async e=>{inspectionFile=e.target.files[0]||null;inspectionWb=null;if(!inspectionFile){checkReady();return;}try{const ext=(inspectionFile.name.split('.').pop()||'').toLowerCase();if(!['xlsx','xlsm'].includes(ext))throw new Error('For exact template preservation, save the inspection sample as .xlsx or .xlsm first. Legacy .xls/.ods conversion can change merged cells, vertical text and row/column dimensions.');const buf=await inspectionFile.arrayBuffer();inspectionWb=new ExcelJS.Workbook();await inspectionWb.xlsx.load(buf);inspectionSheetName=inspectionWb.worksheets[0]?.name||null;if(!inspectionSheetName)throw new Error('No worksheet found.');$('srCreateStatus').textContent='';checkReady();}catch(err){$('srCreateStatus').textContent=err.message||'Could not read inspection workbook.';inspectionWb=null;checkReady();}});
     $('srShipmentFile').addEventListener('change',async e=>{const f=e.target.files[0];shipmentWb=null;selectedFirst=null;selectedSecond=null;if(!f){$('srShipmentPreview').hidden=true;checkReady();return;}try{shipmentBuffer=await normalizeExcelInput(f);shipmentWb=new ExcelJS.Workbook();await shipmentWb.xlsx.load(shipmentBuffer);$('srShipmentSheetName').value=shipmentWb.worksheets[0]?.name||'';drawWorkbook(shipmentWb,'srShipmentPreview','ship',$('srShipmentSheetName').value);checkReady();}catch(err){$('srCreateStatus').textContent='Could not read workbook. Please select .xlsx, .xlsm, .xls or .ods.';shipmentWb=null;checkReady();}});
@@ -4139,7 +4143,7 @@
         sheet.eachRow({includeEmpty:false},(row,rowNo)=>{
           const firstText=safeCellText(row.getCell(firstCol)).trim();
           const secondText=secondCol?safeCellText(row.getCell(secondCol)).trim():'';
-          if(/^EA/i.test(firstText))serialRows.push({first:firstText,second:secondText});
+          if(isPackingSerial(firstText))serialRows.push({first:firstText,second:secondText});
         });
         if(!serialRows.length)throw new Error('No serial numbers found in the selected first column.');
         const seen=new Map(),keyOf=v=>String(v??'').trim().toUpperCase();
@@ -4184,10 +4188,10 @@
         const a7=safeCellText(templateSheet.getCell(dataStart,1)).trim(),b7=safeCellText(templateSheet.getCell(dataStart,2)).trim();
         const indexHead=headA.some(t=>/^\s*(s|sl|sr)\s*[.\/]?\s*no\b/i.test(t));
         const serialHead=headA.some(t=>/^\s*(ea\s*)?(product\s*)?(serial|barcode)/i.test(t));
-        const serialOnly=indexHead?false:serialHead?true:/^EA/i.test(a7)?true:/^\d{1,4}$/.test(a7)?false:(b7!==''&&!/^EA/i.test(b7));
+        const serialOnly=indexHead?false:serialHead?true:isPackingSerial(a7)?true:(b7!==''&&!isPackingSerial(b7));
         // Find where the check points begin: column B, C or D depending on the product.
         const textAt=(r,c)=>{const cell=templateSheet.getCell(r,c);return safeCellText(cell.isMerged?cell.master:cell).trim();};
-        const isCheck=c=>{const v=textAt(dataStart,c);return (v!==''&&!/^EA/i.test(v))||[4,5,6].some(r=>/\b(check|ensure)\b/i.test(textAt(r,c)));};
+        const isCheck=c=>{const v=textAt(dataStart,c);return (v!==''&&!isPackingSerial(v))||[4,5,6].some(r=>/\b(check|ensure)\b/i.test(textAt(r,c)));};
         let checkStart=serialOnly?2:3;
         while(checkStart<4&&!isCheck(checkStart))checkStart++;
         const hasSecond=!serialOnly&&checkStart>3;
@@ -5180,6 +5184,7 @@ const TR_DRIVE_API_URL='https://lypotytkrlahebhsmoat.supabase.co/functions/v1/ec
 const TR_TOTAL=1024*1024*1024;
 let trSb=null,trSession=null,trTree=null,trCwd='',trIndexing=false,trLeft=0;
 const trText=new Map();
+const TR_EMAIL_KEY='econ-test-report-login-email';
 const trEl=id=>document.getElementById(id);
 const trEsc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const trNorm=v=>String(v??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -5240,16 +5245,16 @@ async function trAutoRefresh(){
   }catch(e){console.warn('Auto refresh failed',e);if(trTree)trSetConn(false);}
   trRefreshing=false;
 }
-setInterval(trAutoRefresh,5000);
+setInterval(trAutoRefresh,30000);
 window.addEventListener('offline',()=>trSetConn(false));
 window.addEventListener('online',trAutoRefresh);
-function trHideLogin(){const b=trEl('trLogin');if(!b)return;b.style.setProperty('display','none','important');trEl('trEmailInput').value='';trEl('trPassInput').value='';}
+function trHideLogin(){const b=trEl('trLogin');if(!b)return;b.style.setProperty('display','none','important');trEl('trPassInput').value='';}
 async function trRun(task){try{await task();}catch(e){console.error(e);trStatus(e.message,true);}}
 function renderDriveManager(box){
   box.innerHTML=`<div class="drive-wrap" id="trRoot">
     <div class="drive-toolbar" id="trLogin" style="display:flex;flex-wrap:wrap;gap:8px">
-      <input class="drive-btn" id="trEmailInput" type="email" autocomplete="username" placeholder="Supabase Email" style="flex:1;min-width:190px">
-      <input class="drive-btn" id="trPassInput" type="password" autocomplete="current-password" placeholder="Supabase Password" style="flex:1;min-width:160px">
+      <input class="drive-btn" id="trEmailInput" type="email" autocomplete="username" placeholder="Account email (first login only)" style="display:none;flex:1;min-width:190px">
+      <input class="drive-btn" id="trPassInput" type="password" autocomplete="current-password" placeholder="Password" style="flex:1;min-width:160px">
       <button class="drive-btn primary" id="trConnect">Login</button>
     </div>
     <button type="button" class="drive-btn" id="trPill" style="background:#d92d45!important;color:#fff!important">● Disconnected</button>
@@ -5269,10 +5274,11 @@ function renderDriveManager(box){
     <div id="trCrumbs" style="display:flex;gap:5px;flex-wrap:wrap;margin:6px 0"></div>
     <div id="trList"></div>
   </div>`;
-  trEl('trConnect').onclick=()=>trRun(async()=>{const sb=await trEnsureSupabase();const email=trEl('trEmailInput').value.trim(),password=trEl('trPassInput').value;if(!email||!password)throw new Error('Enter Supabase email and password.');trStatus('Signing in…');const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw new Error(error.message+' | code: '+(error.code||error.status||'-')+' | project: '+new URL(TR_SUPABASE_URL).hostname.split('.')[0]+' | email: '+email+' | password length: '+password.length);trSession=data.session;trHideLogin();trCwd='';trTree=null;await trLoad();});
+  trEl('trEmailInput').value=localStorage.getItem(TR_EMAIL_KEY)||'';trEl('trEmailInput').style.display=localStorage.getItem(TR_EMAIL_KEY)?'none':'block';
+  trEl('trConnect').onclick=()=>trRun(async()=>{const sb=await trEnsureSupabase();const email=localStorage.getItem(TR_EMAIL_KEY)||trEl('trEmailInput').value.trim(),password=trEl('trPassInput').value;if(!email||!password)throw new Error('Saved account not found. Please sign in once using the account email.');trStatus('Signing in…');const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw new Error(error.message);localStorage.setItem(TR_EMAIL_KEY,email);trSession=data.session;trHideLogin();trCwd='';trTree=null;await trLoad();});
   trEl('trPassInput').onkeydown=e=>{if(e.key==='Enter')trEl('trConnect').click();};
   trEl('trLogout').onclick=()=>trRun(async()=>{if(trSb)await trSb.auth.signOut();trSession=null;trTree=null;trCwd='';trText.clear();trEl('trLogin').style.removeProperty('display');trDraw();trStatus('Logged out.');});
-  trEl('trRefresh').onclick=trLoad;
+  trEl('trRefresh').onclick=()=>trLoad();
   trEl('trNew').onclick=()=>trRun(async()=>{if(!trTree)throw new Error('Login first.');const n=prompt('Folder name')?.trim();if(!n)return;const product=n.replace(/\//g,'_');await trApi('mkdir',{path:trJoin(product)});await trLoad();});
   for(const [btn,inp] of [['trUpFile','trFiles'],['trUpDir','trDir']]){trEl(btn).onclick=()=>trTree?trEl(inp).click():trStatus('Login first.',true);trEl(inp).onchange=e=>{const f=[...e.target.files];e.target.value='';trUpload(f);};}
   trEl('driveSerialSearch').oninput=trDraw;
@@ -5287,14 +5293,17 @@ async function trShowExcel(f){
   trEl('trViewer')?.remove();const v=document.createElement('div');v.id='trViewer';v.style.cssText='position:fixed;inset:0;z-index:9999;background:#fff;color:#111;overflow:auto;padding:12px;font:12px sans-serif';
   v.innerHTML='<style>#trViewer table{border-collapse:collapse;margin-bottom:14px}#trViewer td{border:1px solid #bbb;padding:4px 7px;white-space:nowrap}</style><button class="drive-btn">← Back</button> <b>'+trEsc(f.path)+'</b>'+wb.SheetNames.map(n=>'<h4>'+trEsc(n)+'</h4><table>'+XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''}).map(row=>'<tr>'+row.map(c=>'<td>'+trEsc(c)+'</td>').join('')+'</tr>').join('')+'</table>').join('');v.querySelector('button').onclick=()=>v.remove();document.body.appendChild(v);
 }
-function trLoad(){return trRun(async()=>{if(!trTree)trStatus('Loading Owner Google Drive folders…');trTree=await trGetTree('');if(trCwd&&!trTree.folders.includes(trCwd))trCwd='';trHideLogin();trStatus('Connected to Owner Google Drive.');trDraw();trIndex();});}
-function trRow(icon,label,sub,actions,open){const row=document.createElement('div');row.className='drive-file-row';row.innerHTML=`<span class="drive-file-name" style="cursor:pointer">${icon} ${trEsc(label)} <span class="drive-small">${trEsc(sub)}</span></span>`;row.firstChild.onclick=open;actions.forEach(([t,fn])=>{const b=document.createElement('button');b.className='drive-btn';b.textContent=t;b.onclick=fn;row.appendChild(b);});trEl('trList').appendChild(row);}
-function trFolderRow(path,label){trRow('📁',label,'',[['Rename',()=>trRename(path)],['Delete',()=>trDelete(path,true)]],()=>{trCwd=path;trEl('driveSerialSearch').value='';trDraw();});}
+function trLoad(){return trRun(async()=>{const b=trEl('trRefresh');trRefreshing=true;if(b){b.disabled=true;b.textContent='Refreshing…';}trStatus('Refreshing folders and files…');try{const fresh=await trGetTree('');trTree=fresh;if(trCwd&&!fresh.folders.includes(trCwd))trCwd='';trHideLogin();trStatus('Connected · refreshed just now.');await trWarmIndex(fresh);trDraw();trIndex();}finally{trRefreshing=false;if(b){b.disabled=false;b.textContent='Refresh';}}});}
+const TR_FOLDER_ORDER_KEY='econ_test_report_folder_order_v1';
+function trFolderOrder(parent,paths){try{const all=JSON.parse(localStorage.getItem(TR_FOLDER_ORDER_KEY)||'{}');const saved=all[parent]||[];return [...paths].sort((a,b)=>{const ai=saved.indexOf(a),bi=saved.indexOf(b);return (ai<0?999999:ai)-(bi<0?999999:bi)||a.localeCompare(b);});}catch(e){return [...paths].sort();}}
+function trSaveFolderOrder(parent,paths){try{const all=JSON.parse(localStorage.getItem(TR_FOLDER_ORDER_KEY)||'{}');all[parent]=paths;localStorage.setItem(TR_FOLDER_ORDER_KEY,JSON.stringify(all));}catch(e){console.warn('Could not save folder order',e);}}
+function trRow(icon,label,sub,actions,open,folderPath=null){const row=document.createElement('div');row.className='drive-file-row';const name=document.createElement('span');name.className='drive-file-name';name.style.cursor='pointer';name.innerHTML=`${icon} ${trEsc(label)} <span class="drive-small">${trEsc(sub)}</span>`;name.onclick=open;row.appendChild(name);if(folderPath){row.dataset.folderPath=folderPath;row.title='Use the handle to drag and reorder this folder';const handle=document.createElement('span');handle.className='tr-folder-handle';handle.textContent='⠿';handle.title='Drag to reorder folder';handle.draggable=true;handle.setAttribute('aria-label','Drag to reorder folder');handle.addEventListener('dragstart',e=>{row.classList.add('tr-folder-dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',folderPath);});handle.addEventListener('dragend',()=>{row.classList.remove('tr-folder-dragging');trEl('trList')?.querySelectorAll('.tr-folder-over').forEach(x=>x.classList.remove('tr-folder-over'));});row.insertBefore(handle,name);row.addEventListener('dragover',e=>{if(!e.dataTransfer.types.includes('text/plain'))return;e.preventDefault();row.classList.add('tr-folder-over');});row.addEventListener('dragleave',e=>{if(!row.contains(e.relatedTarget))row.classList.remove('tr-folder-over');});row.addEventListener('drop',e=>{e.preventDefault();row.classList.remove('tr-folder-over');const from=e.dataTransfer.getData('text/plain'),to=folderPath;if(!from||from===to)return;const parent=trCwd||'',siblings=[...trEl('trList').querySelectorAll('[data-folder-path]')].map(x=>x.dataset.folderPath);const a=siblings.indexOf(from),b=siblings.indexOf(to);if(a<0||b<0)return;siblings.splice(a,1);siblings.splice(b,0,from);trSaveFolderOrder(parent,siblings);trDraw();});}actions.forEach(([t,fn])=>{const b=document.createElement('button');b.className='drive-btn';b.textContent=t;b.onclick=fn;row.appendChild(b);});trEl('trList').appendChild(row);}
+function trFolderRow(path,label){const prefix=path+'/';const count=trTree.files.filter(f=>f.path.startsWith(prefix)).length;trRow('📁',label,count+' files inside',[['Rename',()=>trRename(path)],['Delete',()=>trDelete(path,true)]],()=>{trCwd=path;trEl('driveSerialSearch').value='';trDraw();},path);}
 function trFileRow(f,label,sub){trRow(/\.pdf$/i.test(f.path)?'📄':'📊',label,sub,[['View',()=>trView(f)],['Download',()=>trOpen(f,true)],['Rename',()=>trRename(f.path)],['Delete',()=>trDelete(f.path)]],()=>trView(f));}
 let trZipping=false;
 function trZip(path){if(trZipping)return;trZipping=true;trRun(async()=>{if(!window.JSZip)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('ZIP library load failed. Check internet.'));document.head.appendChild(sc);});const zip=new JSZip(),root=path.split('/').pop(),base=path+'/';const rel=p=>root+'/'+p.slice(base.length);zip.folder(root);trTree.folders.filter(p=>p.startsWith(base)).forEach(p=>zip.folder(rel(p)));const files=trTree.files.filter(f=>f.path.startsWith(base));for(const [i,f] of files.entries()){trStatus(`Preparing ZIP ${i+1}/${files.length}…`);zip.file(rel(f.path),await trGetBlob(f.path));}const a=document.createElement('a');a.href=URL.createObjectURL(await zip.generateAsync({type:'blob'}));a.download=root+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);trStatus(root+'.zip downloaded.');}).finally(()=>{trZipping=false;});}
-function trView(f){if(/\.(xlsx?|xlsm|csv)$/i.test(f.path))trRun(()=>trShowExcel(f));else trOpen(f,!/\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(f.path));}
-function trDraw(){const list=trEl('trList');if(!list)return;trSetConn(!!trTree&&navigator.onLine);list.innerHTML='';trEl('trCrumbs').innerHTML='';const cb=trEl('trConnect');if(cb){cb.textContent=trTree?'Connected':'Login';if(trTree)cb.style.setProperty('background','#159957','important');else cb.style.setProperty('background','#d92d45','important');}if(!trTree){trEl('trUsage').textContent='';return;}const used=trTree.files.reduce((n,f)=>n+(f.size||0),0),qt=trTree.quota,pct=qt?.limit?Math.min(100,qt.used/qt.limit*100):0;trEl('trUsage').innerHTML=`Owner Drive · ${trTree.folders.length} folders · ${trTree.files.length} files · ${trSize(used)}`+(qt?`<br>Drive storage: ${trSize(qt.used)} used · ${trSize(Math.max(0,qt.limit-qt.used))} free of ${trSize(qt.limit)}<div style="height:6px;background:#2c2154;border-radius:4px;margin-top:4px"><div style="height:6px;width:${pct}%;background:#22c55e;border-radius:4px"></div></div>`:'');const q=trNorm(trEl('driveSerialSearch').value);if(q){trTree.folders.filter(p=>trNorm(p.split('/').pop()).includes(q)).forEach(p=>trFolderRow(p,p));for(const f of trTree.files){const c=trText.get(f.path),lines=c?.lines||[],hit=lines.find(l=>l.n.includes(q));if(!hit&&!f.path.split('/').some(x=>trNorm(x).includes(q)))continue;const by=hit?.by||lines.find(l=>l.by)?.by,d=hit?.d||lines.find(l=>l.d)?.d;const doc=/\.(pdf|xlsx?|xlsm|csv)$/i.test(f.path);trFileRow(f,f.path,!doc?'':!c?'Reading…':(by||'Tested by: -')+' · Date: '+(d||'-'));}if(!list.children.length)list.innerHTML=`<div class="drive-empty">${trLeft?'Still reading reports…':'Not found.'}</div>`;else if(trLeft)list.insertAdjacentHTML('beforeend',`<div class="drive-small">Still reading ${trLeft} report(s)…</div>`);return;}const parts=trCwd?trCwd.split('/') : [];const back=document.createElement('button');back.className='drive-btn';back.textContent='← Back';back.disabled=!trCwd;back.onclick=trBack;trEl('trCrumbs').appendChild(back);['ECON WIP TRACKER',...parts].forEach((n,i)=>{const b=document.createElement('button');b.className='drive-btn';b.textContent=n;b.onclick=()=>{trCwd=parts.slice(0,Math.max(0,i)).join('/');trDraw();};trEl('trCrumbs').appendChild(b);});const inside=p=>p.slice(0,p.lastIndexOf('/')+1)===(trCwd?trCwd+'/':'');trTree.folders.filter(inside).sort().forEach(p=>trFolderRow(p,p.split('/').pop()));trTree.files.filter(f=>inside(f.path)).forEach(f=>trFileRow(f,f.path.split('/').pop(),trSize(f.size||0)));if(!list.children.length)list.innerHTML='<div class="drive-empty">Empty folder.</div>';}
+function trView(f){if(/\.(xlsx?|xlsm|csv|ods)$/i.test(f.path))trRun(()=>trShowExcel(f));else trOpen(f,!/\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(f.path));}
+function trDraw(){const list=trEl('trList');if(!list)return;trSetConn(!!trTree&&navigator.onLine);list.innerHTML='';trEl('trCrumbs').innerHTML='';const cb=trEl('trConnect');if(cb){cb.textContent=trTree?'Connected':'Login';if(trTree)cb.style.setProperty('background','#159957','important');else cb.style.setProperty('background','#d92d45','important');}if(!trTree){trEl('trUsage').textContent='';return;}const used=trTree.files.reduce((n,f)=>n+(f.size||0),0),qt=trTree.quota,pct=qt?.limit?Math.min(100,qt.used/qt.limit*100):0;trEl('trUsage').innerHTML=`Owner Drive · ${trTree.folders.length} folders · ${trTree.files.length} files · ${trSize(used)}`+(qt?`<br>Drive storage: ${trSize(qt.used)} used · ${trSize(Math.max(0,qt.limit-qt.used))} free of ${trSize(qt.limit)}<div style="height:6px;background:#2c2154;border-radius:4px;margin-top:4px"><div style="height:6px;width:${pct}%;background:#22c55e;border-radius:4px"></div></div>`:'');const q=trNorm(trEl('driveSerialSearch').value);if(q){trTree.folders.filter(p=>trNorm(p.split('/').pop()).includes(q)).forEach(p=>trFolderRow(p,p));for(const f of trTree.files){const c=trText.get(f.path),lines=c?.lines||[],hit=lines.find(l=>l.n.includes(q));if(!hit&&!f.path.split('/').some(x=>trNorm(x).includes(q)))continue;const by=hit?.by||lines.find(l=>l.by)?.by,d=hit?.d||lines.find(l=>l.d)?.d;const doc=/\.(pdf|xlsx?|xlsm|csv|ods)$/i.test(f.path);trFileRow(f,f.path,!doc?'':!c?'Reading…':'Date: '+(d||'-'));}if(!list.children.length)list.innerHTML=`<div class="drive-empty">${trLeft?'Still reading reports…':'Not found.'}</div>`;else if(trLeft)list.insertAdjacentHTML('beforeend',`<div class="drive-small">Still reading ${trLeft} report(s)…</div>`);return;}const parts=trCwd?trCwd.split('/') : [];const back=document.createElement('button');back.className='drive-btn';back.textContent='← Back';back.disabled=!trCwd;back.onclick=trBack;trEl('trCrumbs').appendChild(back);['ECON WIP TRACKER',...parts].forEach((n,i)=>{const b=document.createElement('button');b.className='drive-btn';b.textContent=n;b.onclick=()=>{trCwd=parts.slice(0,Math.max(0,i)).join('/');trDraw();};trEl('trCrumbs').appendChild(b);});const inside=p=>p.slice(0,p.lastIndexOf('/')+1)===(trCwd?trCwd+'/':'');const folderFiles=trTree.files.filter(f=>inside(f.path));if(trCwd){const count=document.createElement('div');count.className='tr-folder-count';count.innerHTML=`<span>${trEsc(trCwd.split('/').pop())}</span><b>${folderFiles.length} files</b>`;list.appendChild(count);}trFolderOrder(trCwd||'',trTree.folders.filter(inside)).forEach(p=>trFolderRow(p,p.split('/').pop()));folderFiles.forEach(f=>trFileRow(f,f.path.split('/').pop(),trSize(f.size||0)));if(!list.children.length)list.innerHTML='<div class="drive-empty">Empty folder.</div>';}
 function trRename(path){trRun(async()=>{const old=path.split('/').pop(),n=prompt('New name',old)?.trim();if(!n||n===old)return;trStatus('Renaming…');await trApi('rename',{path,newName:n});await trLoad();});}
 function trDelete(path,folder){if(!confirm(folder?`Delete folder "${path}" and everything inside it?`:`Delete "${path}"?`))return;trRun(async()=>{trStatus('Deleting…');await trApi('delete',{path});await trLoad();});}
 function trOpen(f,download){trRun(async()=>{let blob=await trGetBlob(f.path);const ext=f.path.split('.').pop().toLowerCase(),type={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',txt:'text/plain'}[ext];if(!download)blob=new Blob([blob],{type});const url=URL.createObjectURL(blob);if(download){const a=document.createElement('a');a.href=url;a.download=f.path.split('/').pop();document.body.appendChild(a);a.click();a.remove();}else window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),60000);});}
@@ -5302,23 +5311,20 @@ function trProgress(pct,text){const b=trEl('trProg');if(!b)return;b.style.displa
 async function trUpload(files){
   if(!trTree)return trStatus('Login first.',true);
   if(window.trBusy)return trStatus('Wait for the current upload to finish.',true);
-  const base=trCwd,total=files.reduce((n,f)=>n+f.size,0)||1;let sent=0,done=0,err='';window.trBusy=true;
-  for(const [i,file] of files.entries()){
-    const label=(i+1)+'/'+files.length+' · '+file.name,share=file.size/total*100,start=sent/total*100;let part=0;
-    trProgress(start,label);
-    const timer=setInterval(()=>{part+=(0.9-part)*0.08;trProgress(start+share*part,label);},500);
-    try{
-      if(file.size>25*1024*1024)throw new Error(file.name+': each file must be 25 MB or smaller.');
-      const rel=file.webkitRelativePath||file.name;
-      const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let k=0;k<bytes.length;k+=0x8000)binary+=String.fromCharCode(...bytes.subarray(k,k+0x8000));
-      await trApi('upload',{path:base?base+'/'+rel:rel,base64:btoa(binary),mimeType:file.type||'application/octet-stream'});done++;
-    }catch(e){err=e.message;}
-    clearInterval(timer);sent+=file.size;
-  }
-  window.trBusy=false;trProgress(100,done+' of '+files.length+' uploaded');setTimeout(()=>{const b=trEl('trProg');if(b&&!window.trBusy)b.style.display='none';},4000);
-  await trLoad();trStatus(done+' uploaded, '+(files.length-done)+' failed. '+err,!!err);
+  const base=trCwd,total=files.reduce((n,f)=>n+f.size,0)||1;let sent=0,done=0,failed=0;const errors=[];window.trBusy=true;
+  const queue=[...files];
+  async function worker(){for(let file;(file=queue.shift());){try{
+    if(file.size>100*1024*1024)throw new Error(file.name+': file exceeds 100 MB.');
+    const rel=file.webkitRelativePath||file.name;trStatus('Uploading '+(done+failed+1)+'/'+files.length+': '+file.name);
+    const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let k=0;k<bytes.length;k+=0x8000)binary+=String.fromCharCode(...bytes.subarray(k,k+0x8000));
+    await trApi('upload',{path:base?base+'/'+rel:rel,base64:btoa(binary),mimeType:file.type||'application/octet-stream'});done++;
+  }catch(e){failed++;errors.push(e.message);}finally{sent+=file.size;trProgress(sent/total*100,done+' uploaded · '+failed+' failed');}}}
+  try{await Promise.all(Array.from({length:Math.min(3,files.length)},worker));}finally{window.trBusy=false;}
+  await trLoad();trStatus(done+' uploaded, '+failed+' failed. '+errors.slice(0,2).join(' | '),!!failed);
 }
+
 function trDb(mode,fn){return new Promise((res,rej)=>{const o=indexedDB.open('econTrIndex5',1);o.onupgradeneeded=()=>o.result.createObjectStore('f');o.onerror=()=>rej(o.error);o.onsuccess=()=>{const r=fn(o.result.transaction('f',mode).objectStore('f'));r.onsuccess=()=>{res(r.result);o.result.close();};r.onerror=()=>rej(r.error);};});}
+async function trWarmIndex(tree){try{const o=await new Promise((res,rej)=>{const q=indexedDB.open('econTrIndex5',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});const tx=o.transaction('f','readonly'),store=tx.objectStore('f');const [keys,vals]=await Promise.all([new Promise((res,rej)=>{const r=store.getAllKeys();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}),new Promise((res,rej)=>{const r=store.getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);})]);o.close();const current=new Map(tree.files.map(f=>[f.path,f.modified]));keys.forEach((k,i)=>{if(current.has(k)&&vals[i]?.modified===current.get(k))trText.set(k,vals[i]);});}catch(e){console.warn('Could not warm report search cache',e);}}
 async function trRead(blob,name){
   const lines=[],add=(at,t,d,by)=>{t=String(t).replace(/\s+/g,' ').trim();if(t)lines.push({at,t,d,by,n:trNorm(t)});};
   const dateRe=/\b(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.](?:\d{1,2}|[A-Za-z]{3})[-\/.]\d{2,4})\b/;
@@ -5352,7 +5358,7 @@ async function trRead(blob,name){
   }
   return lines;
 }
-async function trIndex(){if(trIndexing||!trTree)return;trIndexing=true;const todo=trTree.files.filter(f=>/\.(pdf|xlsx?|xlsm|csv)$/i.test(f.path)&&trText.get(f.path)?.modified!==f.modified);trLeft=todo.length;const worker=async()=>{for(let f;trTree&&(f=todo.shift());){try{let c=await trDb('readonly',s=>s.get(f.path)).catch(()=>null);if(c?.modified!==f.modified){c={modified:f.modified,lines:await trRead(await trGetBlob(f.path),f.path)};await trDb('readwrite',s=>s.put(c,f.path)).catch(()=>{});}trText.set(f.path,c);}catch(e){console.warn('Index failed',f.path,e);}trLeft--;if(trEl('driveSerialSearch')?.value)trDraw();}};await Promise.all([worker(),worker(),worker()]);trIndexing=false;trLeft=0;
+async function trIndex(){if(trIndexing||!trTree)return;trIndexing=true;const todo=trTree.files.filter(f=>/\.(pdf|xlsx?|xlsm|csv|ods)$/i.test(f.path)&&trText.get(f.path)?.modified!==f.modified);trLeft=todo.length;const worker=async()=>{for(let f;trTree&&(f=todo.shift());){try{let c=await trDb('readonly',s=>s.get(f.path)).catch(()=>null);if(c?.modified!==f.modified){c={modified:f.modified,lines:await trRead(await trGetBlob(f.path),f.path)};await trDb('readwrite',s=>s.put(c,f.path)).catch(()=>{});}trText.set(f.path,c);}catch(e){console.warn('Index failed',f.path,e);}trLeft--;if(trEl('driveSerialSearch')?.value)trDraw();}};await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);trIndexing=false;trLeft=0;
 }
 </script>
 
